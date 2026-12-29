@@ -13,3 +13,7 @@ Checks: >
   -google-runtime-int
 WarningsAsErrors: ''
 FormatStyle: file
+CheckOptions:
+  - key: misc-include-cleaner.IgnoreHeaders
+    value: 'bits/getopt_core\.h;bits/getopt_ext\.h'
+

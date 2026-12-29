@@ -1,16 +1,18 @@
-#include <getopt.h>
+#include <bits/getopt_core.h>
+#include <getopt.h> // IWYU pragma: keep
 #include <locale.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
 #include <unistd.h>
+#include <unistd.h> // IWYU pragma: keep
 
 #include "libmyazi.h"
 #include "parseutil.h"
 
 const double HALF = 0.5;
-void print_usage()
+void print_usage(void)
 {
     printf("usage: date +%%s | azid\n\n-n <lat>\n-e <long>\n-t <gmtoffset "
            "seconds>\n");
@@ -23,7 +25,11 @@ int main(int argc, char** argv)
 
     time_t now = time(NULL);
     struct tm localNow = {0};
-    localtime_r(&now, &localNow);
+    struct tm* tm_ptr = localtime_r(&now, &localNow);
+    if (tm_ptr == NULL)
+    {
+        exit(EXIT_FAILURE);
+    }
     int gmtoff = localNow.tm_gmtoff;
 
     double lng = mylng;
@@ -61,12 +67,9 @@ int main(int argc, char** argv)
     }
 
     char line[BUF_SIZE];
-    size_t lineno = 0;
     double prev_epoch = -1.0;
     while (fgets(line, sizeof line, stdin) != NULL)
     {
-        lineno++;
-
         // Trim leading whitespace
         char* parseChar = line;
         skip_white(&parseChar);
