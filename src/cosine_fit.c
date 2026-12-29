@@ -14,6 +14,7 @@ static const double SPANS_PER_MAX_PERIOD = 10.0;
 static const double SAMPLES_PER_CYCLE = 8.0;
 static const double MAX_STEPS = 100000.0;
 
+static long iter = 0;
 enum
 {
     TERMS = 3, /* offset, cosine, sine */
@@ -64,7 +65,8 @@ static int compare_doubles(const void* lhs, const void* rhs)
  * @brief Compares points by their original input position.
  * @param lhs Pointer to the left Point.
  * @param rhs Pointer to the right Point.
- * @return Negative when lhs precedes rhs, positive when lhs follows rhs, or zero for equal positions.
+ * @return Negative when lhs precedes rhs, positive when lhs follows rhs, or zero for equal
+ * positions.
  */
 static int compare_input_order(const void* lhs, const void* rhs)
 {
@@ -200,11 +202,11 @@ static int fit_period(const Point* points, size_t count, double period, Fit* fit
 {
     double matrix[TERMS][TERMS + 1] = {{0}};
     build_normal_equations(points, count, period, matrix);
+    iter++;
     if (!solve(matrix))
     {
         return 0;
     }
-
     fit->offset = matrix[0][TERMS];
     fit->cosine = matrix[1][TERMS];
     fit->sine = matrix[2][TERMS];
@@ -522,6 +524,7 @@ static int report(Point* points, size_t count, double period, const Fit* fit)
     (void)fprintf(stderr, "period    = %.12g\n", period);
     (void)fprintf(stderr, "phase     = %.12g radians\n", atan2(-fit->sine, fit->cosine));
     (void)fprintf(stderr, "rmse      = %.12g\n", sqrt(fit->mse));
+    (void)fprintf(stderr, "iters     = %ld\n", iter);
 
     qsort(points, count, sizeof(*points), compare_input_order);
     for (size_t i = 0; i < count; ++i)
