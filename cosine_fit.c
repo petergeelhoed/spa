@@ -1,6 +1,8 @@
+#include <errno.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define PI 3.14159265358979323846
 #define MAX_STEPS 100000
@@ -99,8 +101,33 @@ static double error_at(const Point* points, size_t n, double period)
     return fit_period(points, n, period, &fit) ? fit.mse : INFINITY;
 }
 
-int main(void)
+int main(int argc, char** argv)
 {
+    double best_period = 0.0;
+    if (argc == 2 && strcmp(argv[1], "-h") == 0)
+    {
+        fprintf(stderr, "Usage: %s [-p period] < data.txt\n", argv[0]);
+        fprintf(stderr, "  -p period  Fix the period in x units (default: fit it automatically).\n");
+        fprintf(stderr, "Input: x y pairs. Output: x and residual y values.\n");
+        return 0;
+    }
+    if (argc != 1)
+    {
+        if (argc != 3 || strcmp(argv[1], "-p") != 0)
+        {
+            fprintf(stderr, "Usage: %s [-p period] < data.txt\n", argv[0]);
+            return 1;
+        }
+        char* end;
+        errno = 0;
+        best_period = strtod(argv[2], &end);
+        if (end == argv[2] || *end != '\0' || errno == ERANGE ||
+            !isfinite(best_period) || best_period <= 0.0)
+        {
+            fprintf(stderr, "Period must be a positive finite number.\n");
+            return 1;
+        }
+    }
     Point* points = NULL;
     size_t n = 0, capacity = 0;
     Point p;
@@ -148,98 +175,102 @@ int main(void)
         return 1;
     }
     qsort(points, n, sizeof(*points), compare_points);
-    double span = points[n - 1].x - points[0].x;
-    double* gaps = malloc((n - 1) * sizeof(*gaps));
-    if (!gaps)
+    if (best_period == 0.0)
     {
-        fprintf(stderr, "Out of memory.\n");
-        free(points);
-        return 1;
-    }
-    size_t ngaps = 0;
-    for (size_t i = 1; i < n; ++i)
-    {
-        double gap = points[i].x - points[i - 1].x;
-        if (gap > 0)
-            gaps[ngaps++] = gap;
-    }
-    if (!ngaps || !isfinite(span))
-    {
-        fprintf(stderr, "Input must have a finite, nonzero x range.\n");
+        double span = points[n - 1].x - points[0].x;
+        double* gaps = malloc((n - 1) * sizeof(*gaps));
+        if (!gaps)
+        {
+            fprintf(stderr, "Out of memory.\n");
+            free(points);
+            return 1;
+        }
+        size_t ngaps = 0;
+        for (size_t i = 1; i < n; ++i)
+        {
+            double gap = points[i].x - points[i - 1].x;
+            if (gap > 0)
+                gaps[ngaps++] = gap;
+        }
+        if (!ngaps || !isfinite(span))
+        {
+            fprintf(stderr, "Input must have a finite, nonzero x range.\n");
+            free(gaps);
+            free(points);
+            return 1;
+        }
+        qsort(gaps, ngaps, sizeof(*gaps), compare_doubles);
+        double median_gap = gaps[ngaps / 2];
         free(gaps);
-        free(points);
-        return 1;
-    }
-    qsort(gaps, ngaps, sizeof(*gaps), compare_doubles);
-    double median_gap = gaps[ngaps / 2];
-    free(gaps);
 
-    double min_period = 2.0 * median_gap;
-    double max_period = 10.0 * span;
-    double min_cycles = span / max_period;
-    double max_cycles = span / min_period;
-    double steps_needed = ceil((max_cycles - min_cycles) * 8.0);
-    if (!(min_period > 0) || !isfinite(max_period) || !(max_period > min_period) ||
-        !isfinite(steps_needed) || steps_needed > MAX_STEPS)
-    {
-        fprintf(stderr, "Cannot search the automatic period range for these x values.\n");
-        free(points);
-        return 1;
-    }
-    int steps = (int)fmax(1, steps_needed);
-    double cycle_step = (max_cycles - min_cycles) / steps;
-    double best_period = max_period, best_error = INFINITY;
-    int best_index = 0;
-    for (int i = 0; i <= steps; ++i)
-    {
-        double period = span / (min_cycles + i * cycle_step);
-        double error = error_at(points, n, period);
-        if (error < best_error)
+        double min_period = 2.0 * median_gap;
+        double max_period = 10.0 * span;
+        double min_cycles = span / max_period;
+        double max_cycles = span / min_period;
+        double steps_needed = ceil((max_cycles - min_cycles) * 8.0);
+        if (!(min_period > 0) || !isfinite(max_period) || !(max_period > min_period) ||
+            !isfinite(steps_needed) || steps_needed > MAX_STEPS)
         {
-            best_error = error;
-            best_period = period;
-            best_index = i;
+            fprintf(stderr, "Cannot search the automatic period range for these x values.\n");
+            free(points);
+            return 1;
         }
-    }
-    if (!isfinite(best_error))
-    {
-        fprintf(stderr, "Could not fit a cosine to the input.\n");
-        free(points);
-        return 1;
-    }
+        int steps = (int)fmax(1, steps_needed);
+        double cycle_step = (max_cycles - min_cycles) / steps;
+        best_period = max_period;
+        double best_error = INFINITY;
+        int best_index = 0;
+        for (int i = 0; i <= steps; ++i)
+        {
+            double period = span / (min_cycles + i * cycle_step);
+            double error = error_at(points, n, period);
+            if (error < best_error)
+            {
+                best_error = error;
+                best_period = period;
+                best_index = i;
+            }
+        }
+        if (!isfinite(best_error))
+        {
+            fprintf(stderr, "Could not fit a cosine to the input.\n");
+            free(points);
+            return 1;
+        }
 
-    double left = span / (min_cycles + fmin(steps, best_index + 1) * cycle_step);
-    double right = span / (min_cycles + fmax(0, best_index - 1) * cycle_step);
-    const double ratio = 0.6180339887498949;
-    double a = right - ratio * (right - left);
-    double b = left + ratio * (right - left);
-    double ea = error_at(points, n, a), eb = error_at(points, n, b);
-    for (int i = 0; i < 80; ++i)
-    {
-        if (ea < eb)
+        double left = span / (min_cycles + fmin(steps, best_index + 1) * cycle_step);
+        double right = span / (min_cycles + fmax(0, best_index - 1) * cycle_step);
+        const double ratio = 0.6180339887498949;
+        double a = right - ratio * (right - left);
+        double b = left + ratio * (right - left);
+        double ea = error_at(points, n, a), eb = error_at(points, n, b);
+        for (int i = 0; i < 80; ++i)
         {
-            right = b;
-            b = a;
-            eb = ea;
-            a = right - ratio * (right - left);
-            ea = error_at(points, n, a);
+            if (ea < eb)
+            {
+                right = b;
+                b = a;
+                eb = ea;
+                a = right - ratio * (right - left);
+                ea = error_at(points, n, a);
+            }
+            else
+            {
+                left = a;
+                a = b;
+                ea = eb;
+                b = left + ratio * (right - left);
+                eb = error_at(points, n, b);
+            }
         }
-        else
+        if (ea < best_error)
         {
-            left = a;
-            a = b;
-            ea = eb;
-            b = left + ratio * (right - left);
-            eb = error_at(points, n, b);
+            best_error = ea;
+            best_period = a;
         }
+        if (eb < best_error)
+            best_period = b;
     }
-    if (ea < best_error)
-    {
-        best_error = ea;
-        best_period = a;
-    }
-    if (eb < best_error)
-        best_period = b;
     Fit fit;
     if (!fit_period(points, n, best_period, &fit))
     {

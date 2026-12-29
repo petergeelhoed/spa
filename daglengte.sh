@@ -4,5 +4,5 @@ b=$(date +%s --date 2027-01-01)
 for i in $(seq $a 86400 $b )
 do
     echo $i 
-done | build/noon
+done | build/noon | sed 1d
 
