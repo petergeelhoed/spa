@@ -34,6 +34,12 @@ typedef struct
     double offset, cosine, sine, mse;
 } Fit;
 
+/**
+ * @brief Compares points by their x coordinate for ascending sorting.
+ * @param lhs Pointer to the left Point.
+ * @param rhs Pointer to the right Point.
+ * @return Negative when lhs precedes rhs, positive when lhs follows rhs, or zero for equal values.
+ */
 static int compare_points(const void* lhs, const void* rhs)
 {
     const Point* left = lhs;
@@ -41,6 +47,12 @@ static int compare_points(const void* lhs, const void* rhs)
     return (left->x > right->x) - (left->x < right->x);
 }
 
+/**
+ * @brief Compares two double values for ascending sorting.
+ * @param lhs Pointer to the left double.
+ * @param rhs Pointer to the right double.
+ * @return Negative when lhs precedes rhs, positive when lhs follows rhs, or zero for equal values.
+ */
 static int compare_doubles(const void* lhs, const void* rhs)
 {
     double left = *(const double*)lhs;
@@ -48,6 +60,12 @@ static int compare_doubles(const void* lhs, const void* rhs)
     return (left > right) - (left < right);
 }
 
+/**
+ * @brief Compares points by their original input position.
+ * @param lhs Pointer to the left Point.
+ * @param rhs Pointer to the right Point.
+ * @return Negative when lhs precedes rhs, positive when lhs follows rhs, or zero for equal positions.
+ */
 static int compare_input_order(const void* lhs, const void* rhs)
 {
     const Point* left = lhs;
@@ -55,11 +73,25 @@ static int compare_input_order(const void* lhs, const void* rhs)
     return (left->input_order > right->input_order) - (left->input_order < right->input_order);
 }
 
+/**
+ * @brief Calculates the model angle for an x value.
+ * @param x_value x-coordinate to convert to a phase angle.
+ * @param origin x-coordinate used as the phase origin.
+ * @param period Period of the cosine model.
+ * @return Phase angle in radians.
+ */
 static double phase_angle(double x_value, double origin, double period)
 {
     return TWO_PI * ((x_value - origin) / period);
 }
 
+/**
+ * @brief Builds the normal equations for a least-squares fit at a fixed period.
+ * @param points Sorted points to use as observations.
+ * @param count Number of points in the array.
+ * @param period Fixed period of the cosine basis.
+ * @param matrix Augmented matrix to receive the accumulated normal equations.
+ */
 static void build_normal_equations(const Point* points,
                                    size_t count,
                                    double period,
@@ -80,7 +112,12 @@ static void build_normal_equations(const Point* points,
     }
 }
 
-/* Move the largest remaining pivot into place; fails if the system is singular. */
+/**
+ * @brief Moves the largest remaining pivot into the current column.
+ * @param matrix Augmented normal-equation matrix.
+ * @param col Column currently being eliminated.
+ * @return 1 if the pivot is usable, or 0 if the system is singular or unstable.
+ */
 static int select_pivot(double matrix[TERMS][TERMS + 1], int col)
 {
     int pivot = col;
@@ -104,7 +141,13 @@ static int select_pivot(double matrix[TERMS][TERMS + 1], int col)
     return 1;
 }
 
-/* Gauss-Jordan elimination; leaves the solution in the last column. */
+/**
+ * @brief Solves the augmented normal equations with Gauss-Jordan elimination.
+ * @param matrix Augmented matrix to solve in place.
+ * @return 1 if the system has a finite solution, or 0 if it is singular or unstable.
+ *
+ * The fitted coefficients are left in the final matrix column.
+ */
 static int solve(double matrix[TERMS][TERMS + 1])
 {
     for (int col = 0; col < TERMS; ++col)
@@ -134,12 +177,25 @@ static int solve(double matrix[TERMS][TERMS + 1])
     return 1;
 }
 
+/**
+ * @brief Evaluates the fitted cosine model at a phase angle.
+ * @param fit Fitted model coefficients.
+ * @param angle Phase angle in radians.
+ * @return Model value for the supplied angle.
+ */
 static double fitted_value(const Fit* fit, double angle)
 {
     return fit->offset + (fit->cosine * cos(angle)) + (fit->sine * sin(angle));
 }
 
-/* Solve the linear least-squares problem for one fixed period. */
+/**
+ * @brief Fits the offset, cosine, and sine coefficients for one fixed period.
+ * @param points Sorted observation points.
+ * @param count Number of observations.
+ * @param period Fixed period of the cosine model.
+ * @param fit Destination for coefficients and mean squared error.
+ * @return 1 on success, or 0 if the system or fitted result is invalid.
+ */
 static int fit_period(const Point* points, size_t count, double period, Fit* fit)
 {
     double matrix[TERMS][TERMS + 1] = {{0}};
@@ -164,13 +220,24 @@ static int fit_period(const Point* points, size_t count, double period, Fit* fit
            isfinite(fit->sine);
 }
 
+/**
+ * @brief Calculates the mean squared error for a fixed period.
+ * @param points Sorted observation points.
+ * @param count Number of observations.
+ * @param period Fixed period to evaluate.
+ * @return Mean squared error, or infinity if the fit is invalid.
+ */
 static double error_at(const Point* points, size_t count, double period)
 {
     Fit fit;
     return fit_period(points, count, period, &fit) ? fit.mse : INFINITY;
 }
 
-/* Returns 1 for a number, 0 at end of input and -1 for anything else. */
+/**
+ * @brief Reads and validates one numeric token from standard input.
+ * @param value Destination for the parsed number.
+ * @return 1 for a number, 0 at end of input, or -1 for invalid input.
+ */
 static int read_number(double* value)
 {
     char token[TOKEN_SIZE];
@@ -185,6 +252,14 @@ static int read_number(double* value)
     return 1;
 }
 
+/**
+ * @brief Adds a point to the dynamically allocated input array.
+ * @param points Pointer to the current point array.
+ * @param count Pointer to the current point count.
+ * @param capacity Pointer to the allocated point capacity.
+ * @param point Point to append.
+ * @return 1 on success, or 0 if the array cannot grow or allocation fails.
+ */
 static int append_point(Point** points, size_t* count, size_t* capacity, Point point)
 {
     if (*count == *capacity)
@@ -209,7 +284,14 @@ static int append_point(Point** points, size_t* count, size_t* capacity, Point p
     return 1;
 }
 
-/* The caller frees *points, also on failure. */
+/**
+ * @brief Reads at least four finite x/y pairs from standard input.
+ * @param points Pointer to receive the dynamically allocated point array.
+ * @param count Pointer to receive the number of input points.
+ * @return 1 on success, or 0 for malformed or insufficient input.
+ *
+ * The caller remains responsible for freeing *points, including after failure.
+ */
 static int read_points(Point** points, size_t* count)
 {
     size_t capacity = 0;
@@ -245,7 +327,13 @@ static int read_points(Point** points, size_t* count)
     return 1;
 }
 
-/* Median spacing between distinct, sorted x values. */
+/**
+ * @brief Calculates the median spacing between distinct, sorted x values.
+ * @param points Sorted points used to calculate x gaps.
+ * @param count Number of points.
+ * @param median Destination for the median gap.
+ * @return 1 on success, or 0 if the input range or allocation is invalid.
+ */
 static int median_x_gap(const Point* points, size_t count, double* median)
 {
     double* gaps = malloc((count - 1) * sizeof(*gaps));
@@ -275,7 +363,16 @@ static int median_x_gap(const Point* points, size_t count, double* median)
     return 1;
 }
 
-/* Golden-section search for the period with the smallest error in [left, right]. */
+/**
+ * @brief Refines the period interval around the lowest-error candidate.
+ * @param points Sorted observation points.
+ * @param count Number of observations.
+ * @param left Left endpoint of the period interval.
+ * @param right Right endpoint of the period interval.
+ * @param best_period Best period found by the coarse scan.
+ * @param best_error Mean squared error of the coarse best period.
+ * @return The period with the lowest sampled or refined mean squared error.
+ */
 static double refine_period(const Point* points,
                             size_t count,
                             double left,
@@ -314,7 +411,13 @@ static double refine_period(const Point* points,
     return error_right < best_error ? inner_right : best_period;
 }
 
-/* Scan evenly spaced cycle counts over the x range, then refine the best one. */
+/**
+ * @brief Searches for and refines the period that minimizes the fit error.
+ * @param points Sorted observation points.
+ * @param count Number of observations.
+ * @param result Destination for the selected period.
+ * @return 1 on success, or 0 if the search range or fit is invalid.
+ */
 static int search_period(const Point* points, size_t count, double* result)
 {
     double median_gap;
@@ -363,12 +466,24 @@ static int search_period(const Point* points, size_t count, double* result)
     return 1;
 }
 
+/**
+ * @brief Prints command-line usage to standard error.
+ * @param program Program name to include in the usage message.
+ */
 static void print_usage(const char* program)
 {
     (void)fprintf(stderr, "Usage: %s [-p period] < data.txt\n", program);
 }
 
-/* A period of 0 means that it has to be fitted. */
+/**
+ * @brief Parses the optional fixed period argument.
+ * @param argc Argument count.
+ * @param argv Argument vector.
+ * @param period Destination for a fixed positive period, or 0 for automatic fitting.
+ * @return 1 on success, or 0 for invalid arguments.
+ *
+ * A period of 0 requests automatic period fitting.
+ */
 static int parse_period(int argc, char** argv, double* period)
 {
     *period = 0.0;
@@ -389,7 +504,14 @@ static int parse_period(int argc, char** argv, double* period)
     return 1;
 }
 
-/* Fit summary goes to stderr, residuals in input order to stdout. */
+/**
+ * @brief Reports fit parameters and prints residuals in original input order.
+ * @param points Point array to restore to input order and evaluate.
+ * @param count Number of points.
+ * @param period Fitted or fixed period.
+ * @param fit Fitted model coefficients.
+ * @return 1 on success, or 0 if standard output cannot be written.
+ */
 static int report(Point* points, size_t count, double period, const Fit* fit)
 {
     double origin = points[0].x;
@@ -415,6 +537,13 @@ static int report(Point* points, size_t count, double period, const Fit* fit)
     return 1;
 }
 
+/**
+ * @brief Sorts points, finds or uses a period, and performs the final fit.
+ * @param points Array of observations.
+ * @param count Number of observations.
+ * @param period Fixed positive period, or 0 to fit the period automatically.
+ * @return 1 on success, or 0 if fitting or reporting fails.
+ */
 static int fit_and_report(Point* points, size_t count, double period)
 {
     qsort(points, count, sizeof(*points), compare_points);
