@@ -1,17 +1,9 @@
-<<<<<<< HEAD
-#include <bits/getopt_core.h>
-=======
->>>>>>> 4a44139 (work)
 #include <getopt.h> // IWYU pragma: keep
 #include <locale.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
-<<<<<<< HEAD
-#include <unistd.h>
-=======
->>>>>>> 4a44139 (work)
 #include <unistd.h> // IWYU pragma: keep
 
 #include "libmyazi.h"

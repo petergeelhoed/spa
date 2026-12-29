@@ -1,3 +1,4 @@
+#pragma once
 #include <stddef.h>
 #include <time.h>
 const double RADPI = 57.29577951308237993927;
