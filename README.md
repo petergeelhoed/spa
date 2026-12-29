@@ -26,6 +26,20 @@ To build the library, use the following commands:
    python setup.py build
    ```
 
+## Cosine fit
+`cosine_fit` fits `offset + amplitude * cos(2*pi*(x - x_origin)/period + phase)`
+to whitespace-separated `x y` pairs read from stdin (at least four points).
+
+```bash
+cmake --workflow --preset debug
+./build/cosine_fit < data.txt > residuals.txt       # fit the period
+./build/cosine_fit -p 365 < data.txt > residuals.txt # fix the period
+```
+
+stdout holds `x` and the residual (`y` minus the fit) in input order; the fitted
+parameters and RMSE go to stderr. Without `-p`, periods from twice the median `x`
+spacing up to ten times the `x` range are searched.
+
 ## API Documentation
 ### `calculate_solar_position(latitude, longitude, datetime)`
 Calculates the solar position for the given latitude, longitude, and datetime.
