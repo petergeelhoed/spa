@@ -79,7 +79,7 @@ endif()
 target_link_libraries(azi PRIVATE myazi myparse m)
 target_link_libraries(noon PRIVATE myazi myparse m)
 target_link_libraries(sun PRIVATE myazi myparse m)
-target_link_libraries(cosine_fit PRIVATE m)
+target_link_libraries(cosine_fit PRIVATE myparse m)
 
 # Library & executable
 install(TARGETS myazi myparse azi noon cosine_fit
