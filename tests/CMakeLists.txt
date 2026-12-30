@@ -65,6 +65,19 @@ set_tests_properties(function_fit_cosine_frequency PROPERTIES
   PASS_REGULAR_EXPRESSION "f = 0\\.1999"
 )
 
+add_test(
+  NAME function_fit_exponential_default_initial
+  COMMAND /bin/sh -c
+          "output=$(seq 1 40 | awk '{print $1,12+sqrt(2*3.1416*$1*0.333)+exp(0.3*$1)}' | \"$<TARGET_FILE:function_fit>\" --func='a+sqrt(pi*2*x*f)+exp(d*x)' 2>&1 > /dev/null) || { printf '%s\\n' \"$output\"; exit 1; }
+           printf '%s\\n' \"$output\"
+           printf '%s\\n' \"$output\" | awk '
+             $1 == \"a\" && $2 == \"=\" { a = ($3 > 11.99 && $3 < 12.01) }
+             $1 == \"f\" && $2 == \"=\" { f = ($3 > 0.332 && $3 < 0.334) }
+             $1 == \"d\" && $2 == \"=\" { d = ($3 > 0.29999 && $3 < 0.30001) }
+             $1 == \"rmse\" && $2 == \"=\" { rmse = ($3 >= 0 && $3 < 0.1) }
+             END { if (!a || !f || !d || !rmse) exit 1 }'"
+)
+
 # 2) Single test: run noon and compare outputs (no newlines in -c string)
 add_test(
   NAME testnoon
