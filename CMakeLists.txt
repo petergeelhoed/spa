@@ -18,6 +18,7 @@ add_compile_options(
   -fno-associative-math
   -fno-reciprocal-math
   -fno-unsafe-math-optimizations
+  -Werror
 )
 
 # C warnings shared by GCC and Clang.
