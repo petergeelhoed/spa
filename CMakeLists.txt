@@ -155,6 +155,26 @@ include(CTest)
 enable_testing()
 add_subdirectory(tests)
 
+find_package(Doxygen QUIET)
+if (DOXYGEN_FOUND)
+    set(DOXYGEN_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/docs")
+    set(DOXYGEN_GENERATE_HTML YES)
+    set(DOXYGEN_GENERATE_LATEX NO)
+    set(DOXYGEN_RECURSIVE YES)
+    set(DOXYGEN_EXTRACT_ALL YES)
+    doxygen_add_docs(doxygen
+        ${PROJECT_SOURCE_DIR}/inc
+        ${PROJECT_SOURCE_DIR}/src
+        COMMENT "Generating API documentation with Doxygen"
+    )
+else()
+    add_custom_target(doxygen
+        COMMAND ${CMAKE_COMMAND} -E echo "Doxygen not found"
+        COMMAND ${CMAKE_COMMAND} -E false
+        COMMENT "Doxygen is required for the doxygen target"
+    )
+endif()
+
 find_program(CLANG_TIDY_EXE
     NAMES
         clang-tidy-19
