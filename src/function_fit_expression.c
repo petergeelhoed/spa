@@ -9,6 +9,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+/** @file
+ * @brief Parses, evaluates, and fits mathematical expressions.
+ */
+
 #define MAX_EXPRESSION_LENGTH 2048
 #define MAX_EXPRESSION_NODES 512
 #define MAX_EXPRESSION_PARAMETERS 32
@@ -94,6 +98,12 @@ typedef struct
     double* trial_parameters;
 } FitWorkspace;
 
+/**
+ * @brief Writes an error message into a bounded optional buffer.
+ * @param error Destination buffer, or NULL to discard the message.
+ * @param error_size Size of @p error in bytes.
+ * @param message Message to copy.
+ */
 static void set_error(char* error, size_t error_size, const char* message)
 {
     if (error && error_size)
@@ -108,6 +118,7 @@ static void set_error(char* error, size_t error_size, const char* message)
     }
 }
 
+/** @brief Advances the parser past whitespace. */
 static void skip_space(Parser* parser)
 {
     while (isspace((unsigned char)*parser->cursor))
@@ -116,6 +127,12 @@ static void skip_space(Parser* parser)
     }
 }
 
+/**
+ * @brief Appends a syntax-tree node to the parsed expression.
+ * @param parser Parser holding the expression under construction.
+ * @param node Node to append.
+ * @return Node index, or -1 if the expression exceeds the node limit.
+ */
 static int add_node(Parser* parser, ExpressionNode node)
 {
     if (parser->expression->node_count == MAX_EXPRESSION_NODES)
@@ -129,12 +146,27 @@ static int add_node(Parser* parser, ExpressionNode node)
     return index;
 }
 
+/**
+ * @brief Creates and appends an operator node.
+ * @param parser Parser holding the expression under construction.
+ * @param type Operator or function node type.
+ * @param left Index of the left or unary-argument node.
+ * @param right Index of the right node, or -1 for unary nodes.
+ * @return Node index, or -1 if the node limit is reached.
+ */
 static int make_node(Parser* parser, NodeType type, int left, int right)
 {
     ExpressionNode node = {type, left, right, 0, 0.0};
     return add_node(parser, node);
 }
 
+/**
+ * @brief Finds or registers a named parameter with its default value.
+ * @param parser Parser holding the expression under construction.
+ * @param name Parameter identifier.
+ * @param length Length of @p name.
+ * @return Parameter index, or -1 if the parameter limit is reached.
+ */
 static int get_parameter(Parser* parser, const char* name, size_t length)
 {
     for (size_t i = 0; i < parser->expression->parameter_count; ++i)
@@ -160,6 +192,12 @@ static int get_parameter(Parser* parser, const char* name, size_t length)
     return (int)index;
 }
 
+/**
+ * @brief Maps a supported function identifier to its syntax-tree node type.
+ * @param name Function identifier.
+ * @param length Length of @p name.
+ * @return Corresponding node type, or NODE_NUMBER when unsupported.
+ */
 static NodeType function_type(const char* name, size_t length)
 {
     if (length == 4 && strncmp(name, "sqrt", length) == 0)
@@ -198,6 +236,12 @@ static NodeType function_type(const char* name, size_t length)
 static int parse_expression(Parser* parser);
 static int parse_unary(Parser* parser);
 
+/**
+ * @brief Parses a parenthesized expression and consumes its closing delimiter.
+ * @param parser Parser positioned at the opening parenthesis.
+ * @param closing_error Message to report if the closing parenthesis is absent.
+ * @return Root node index, or -1 if parsing fails.
+ */
 static int parse_nested_expression(Parser* parser,
                                    const char* closing_error)
 {
@@ -225,6 +269,11 @@ static int parse_nested_expression(Parser* parser,
     return result;
 }
 
+/**
+ * @brief Parses a finite numeric literal at the current cursor.
+ * @param parser Parser positioned at the literal.
+ * @return Literal node index, or -1 for invalid numbers or node overflow.
+ */
 static int parse_number(Parser* parser)
 {
     errno = 0;
@@ -241,6 +290,13 @@ static int parse_number(Parser* parser)
     return add_node(parser, node);
 }
 
+/**
+ * @brief Parses a supported one-argument mathematical function call.
+ * @param parser Parser positioned at the function's opening parenthesis.
+ * @param name Function identifier.
+ * @param length Length of @p name.
+ * @return Function node index, or -1 for unsupported or malformed calls.
+ */
 static int parse_function_call(Parser* parser,
                                const char* name,
                                size_t length)
@@ -261,6 +317,11 @@ static int parse_function_call(Parser* parser,
     return make_node(parser, type, argument, -1);
 }
 
+/**
+ * @brief Parses a variable, constant, parameter, or function identifier.
+ * @param parser Parser positioned at the start of an identifier.
+ * @return Corresponding node index, or -1 if the identifier is invalid.
+ */
 static int parse_identifier(Parser* parser)
 {
     char name[PARAMETER_NAME_SIZE];
@@ -309,6 +370,11 @@ static int parse_identifier(Parser* parser)
     return add_node(parser, node);
 }
 
+/**
+ * @brief Parses a number, identifier, or parenthesized primary expression.
+ * @param parser Parser positioned at the primary expression.
+ * @return Root node index, or -1 if the primary expression is invalid.
+ */
 static int parse_primary(Parser* parser)
 {
     skip_space(parser);
@@ -330,6 +396,11 @@ static int parse_primary(Parser* parser)
     return -1;
 }
 
+/**
+ * @brief Parses a power expression with right-associative exponentiation.
+ * @param parser Parser positioned at the expression.
+ * @return Root node index, or -1 if parsing fails.
+ */
 static int parse_power(Parser* parser)
 {
     int left = parse_primary(parser);
@@ -359,6 +430,11 @@ static int parse_power(Parser* parser)
     return left;
 }
 
+/**
+ * @brief Parses unary plus and minus operators.
+ * @param parser Parser positioned at the unary expression.
+ * @return Root node index, or -1 if parsing fails.
+ */
 static int parse_unary(Parser* parser)
 {
     skip_space(parser);
@@ -379,6 +455,11 @@ static int parse_unary(Parser* parser)
     return make_node(parser, NODE_NEGATE, operand, -1);
 }
 
+/**
+ * @brief Parses a sequence of multiplication and division operations.
+ * @param parser Parser positioned at the term.
+ * @return Root node index, or -1 if parsing fails.
+ */
 static int parse_term(Parser* parser)
 {
     int left = parse_unary(parser);
@@ -416,6 +497,11 @@ static int parse_term(Parser* parser)
     }
 }
 
+/**
+ * @brief Parses additions and subtractions into the expression tree.
+ * @param parser Parser positioned at the expression.
+ * @return Root node index, or -1 if parsing fails.
+ */
 static int parse_expression(Parser* parser)
 {
     int left = parse_term(parser);
@@ -454,6 +540,14 @@ static int parse_expression(Parser* parser)
 }
 // NOLINTEND(misc-no-recursion)
 
+/**
+ * @brief Parses an expression and discovers its fitted parameters.
+ * @param text Null-terminated mathematical expression.
+ * @param error Optional buffer receiving a diagnostic on failure.
+ * @param error_size Size of @p error in bytes.
+ * @return Parsed expression, or NULL if the input is invalid or resources are
+ *         unavailable.
+ */
 FunctionFitExpression* function_fit_parse(const char* text,
                                           char* error,
                                           size_t error_size)
@@ -497,28 +591,55 @@ FunctionFitExpression* function_fit_parse(const char* text,
     return expression;
 }
 
+/** @brief Releases a parsed expression; NULL is accepted. */
 void function_fit_free(FunctionFitExpression* expression)
 {
     free(expression);
 }
 
+/**
+ * @brief Returns the number of fitted parameters in an expression.
+ * @param expression Parsed expression.
+ * @return Parameter count.
+ */
 size_t function_fit_parameter_count(const FunctionFitExpression* expression)
 {
     return expression->parameter_count;
 }
 
+/**
+ * @brief Returns a parameter's name.
+ * @param expression Parsed expression.
+ * @param index Parameter index, less than the parameter count.
+ * @return Parameter name owned by @p expression.
+ */
 const char* function_fit_parameter_name(const FunctionFitExpression* expression,
                                         size_t index)
 {
     return expression->parameters[index].name;
 }
 
+/**
+ * @brief Returns a parameter's current value.
+ * @param expression Parsed expression.
+ * @param index Parameter index, less than the parameter count.
+ * @return Current parameter value.
+ */
 double function_fit_parameter_value(const FunctionFitExpression* expression,
                                     size_t index)
 {
     return expression->parameters[index].value;
 }
 
+/**
+ * @brief Sets a parameter's starting value before fitting.
+ * @param expression Parsed expression.
+ * @param name Name of an inferred parameter.
+ * @param value Finite initial value.
+ * @param error Optional buffer receiving a diagnostic on failure.
+ * @param error_size Size of @p error in bytes.
+ * @return Nonzero on success; zero if the name is unknown or already set.
+ */
 int function_fit_set_initial(FunctionFitExpression* expression,
                              const char* name,
                              double value,
@@ -546,6 +667,13 @@ int function_fit_set_initial(FunctionFitExpression* expression,
     return 0;
 }
 
+/**
+ * @brief Evaluates a unary operator or function node.
+ * @param type Unary node type.
+ * @param argument Evaluated argument.
+ * @param result Receives the finite result.
+ * @return Nonzero on success; zero for invalid domains or non-unary types.
+ */
 static int evaluate_unary(NodeType type, double argument, double* result)
 {
     switch (type)
@@ -596,6 +724,14 @@ static int evaluate_unary(NodeType type, double argument, double* result)
     return isfinite(*result);
 }
 
+/**
+ * @brief Evaluates a binary arithmetic node.
+ * @param type Binary operator node type.
+ * @param left Evaluated left operand.
+ * @param right Evaluated right operand.
+ * @param result Receives the finite result.
+ * @return Nonzero on success; zero for invalid operations or non-binary types.
+ */
 static int evaluate_binary(NodeType type,
                            double left,
                            double right,
@@ -641,6 +777,15 @@ static int evaluate_binary(NodeType type,
 
 // AST evaluation recurses only through the bounded expression tree.
 // NOLINTBEGIN(misc-no-recursion)
+/**
+ * @brief Evaluates one syntax-tree node for an x value and parameter set.
+ * @param expression Parsed expression containing the node.
+ * @param index Node index to evaluate.
+ * @param independent_variable Value substituted for x.
+ * @param parameters Parameter values indexed by parameter ID.
+ * @param result Receives the finite evaluation result.
+ * @return Nonzero on success; zero for invalid domains or non-finite results.
+ */
 static int evaluate_node(const FunctionFitExpression* expression,
                          int index,
                          double independent_variable,
@@ -693,6 +838,13 @@ static int evaluate_node(const FunctionFitExpression* expression,
 }
 // NOLINTEND(misc-no-recursion)
 
+/**
+ * @brief Evaluates an expression using its current parameter values.
+ * @param expression Parsed expression.
+ * @param independent_variable Value substituted for x.
+ * @param result Receives the finite result.
+ * @return Nonzero on success; zero if evaluation fails.
+ */
 int function_fit_evaluate(const FunctionFitExpression* expression,
                           double independent_variable,
                           double* result)
@@ -706,6 +858,16 @@ int function_fit_evaluate(const FunctionFitExpression* expression,
                          parameters, result);
 }
 
+/**
+ * @brief Evaluates an expression for every point and accumulates squared error.
+ * @param expression Parsed expression.
+ * @param points Input x/y samples.
+ * @param count Number of samples.
+ * @param parameters Parameter values indexed by parameter ID.
+ * @param values Receives one fitted value per sample.
+ * @param sum_squared_error Optional destination for total squared error.
+ * @return Nonzero if all evaluations and the accumulated error are finite.
+ */
 static int evaluate_points(const FunctionFitExpression* expression,
                            const CosineFitPoint* points,
                            size_t count,
@@ -734,6 +896,14 @@ static int evaluate_points(const FunctionFitExpression* expression,
     return 1;
 }
 
+/**
+ * @brief Solves a parameter-count square augmented system by elimination.
+ * @param matrix In/out augmented matrix with its right-hand side in the final
+ *        column.
+ * @param size Active matrix size, no greater than the parameter limit.
+ * @param solution Receives the solved vector.
+ * @return Nonzero if all pivots and results are finite and nonzero.
+ */
 static int solve_system(double matrix[MAX_EXPRESSION_PARAMETERS]
                                      [MAX_EXPRESSION_PARAMETERS + 1],
                         size_t size,
@@ -785,6 +955,7 @@ static int solve_system(double matrix[MAX_EXPRESSION_PARAMETERS]
     return 1;
 }
 
+/** @brief Releases all buffers held by a fit workspace. */
 static void free_workspace(FitWorkspace* workspace)
 {
     free(workspace->values);
@@ -795,6 +966,15 @@ static void free_workspace(FitWorkspace* workspace)
     free(workspace->trial_parameters);
 }
 
+/**
+ * @brief Allocates the temporary arrays required by the optimizer.
+ * @param count Number of sample points.
+ * @param parameter_count Number of fitted parameters.
+ * @param workspace Receives allocated buffers; must be zero-initialized.
+ * @param error Optional buffer receiving a diagnostic on failure.
+ * @param error_size Size of @p error in bytes.
+ * @return Nonzero on success; zero for overflow or allocation failure.
+ */
 static int allocate_workspace(size_t count,
                               size_t parameter_count,
                               FitWorkspace* workspace,
@@ -829,6 +1009,18 @@ static int allocate_workspace(size_t count,
     return 1;
 }
 
+/**
+ * @brief Estimates the model Jacobian by finite differences.
+ * @param expression Parsed expression.
+ * @param points Input samples.
+ * @param count Number of samples.
+ * @param parameter_count Number of parameters.
+ * @param parameters In/out parameter values; restored after each difference.
+ * @param workspace Receives perturbed predictions and Jacobian values.
+ * @param error Optional buffer receiving a diagnostic on failure.
+ * @param error_size Size of @p error in bytes.
+ * @return Nonzero if a valid derivative can be computed for every parameter.
+ */
 static int calculate_jacobian(const FunctionFitExpression* expression,
                               const CosineFitPoint* points,
                               size_t count,
@@ -886,6 +1078,16 @@ static int calculate_jacobian(const FunctionFitExpression* expression,
     return 1;
 }
 
+/**
+ * @brief Builds the Gauss-Newton normal matrix and gradient.
+ * @param points Input samples.
+ * @param count Number of samples.
+ * @param parameter_count Number of parameters.
+ * @param workspace Current predictions and Jacobian.
+ * @param normal Receives the symmetric normal matrix; must start at zero.
+ * @param gradient Receives the gradient; must start at zero.
+ * @return Largest absolute gradient component.
+ */
 static double build_normal_equations(
     const CosineFitPoint* points,
     size_t count,
@@ -924,6 +1126,22 @@ static double build_normal_equations(
     return max_gradient;
 }
 
+/**
+ * @brief Attempts damped Gauss-Newton updates until a step is accepted.
+ * @param expression Parsed expression.
+ * @param points Input samples.
+ * @param count Number of samples.
+ * @param parameter_count Number of parameters.
+ * @param parameters In/out parameter estimates.
+ * @param workspace Current predictions and trial buffers.
+ * @param normal Normal matrix for the current estimates.
+ * @param gradient Gradient for the current estimates.
+ * @param lambda In/out damping factor.
+ * @param sum_squared_error In/out total squared error.
+ * @param accepted Receives whether an improving step was accepted.
+ * @param converged Receives whether the accepted step meets convergence
+ *        criteria.
+ */
 static void try_damped_step(
     const FunctionFitExpression* expression,
     const CosineFitPoint* points,
@@ -1002,6 +1220,18 @@ static void try_damped_step(
     }
 }
 
+/**
+ * @brief Fits expression parameters to sample points using damped least squares.
+ * @param expression Parsed expression; fitted values are stored on success.
+ * @param points Input x/y samples.
+ * @param count Number of samples; must exceed the parameter count.
+ * @param mse Receives the mean squared error on success.
+ * @param iterations Receives the number of optimizer iterations.
+ * @param error Optional buffer receiving a diagnostic on failure.
+ * @param error_size Size of @p error in bytes.
+ * @return Nonzero on convergence; zero for invalid data, allocation failure,
+ *         invalid function values, or failure to converge.
+ */
 int function_fit_run(FunctionFitExpression* expression,
                      const CosineFitPoint* points,
                      size_t count,
