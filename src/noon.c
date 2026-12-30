@@ -10,7 +10,7 @@
 #include "parseutil.h"
 
 const double HALF = 0.5;
-void print_usage(void)
+static void print_usage(void)
 {
     printf("usage: date +%%s | azid\n\n-n <lat>\n-e <long>\n-t <gmtoffset "
            "seconds>\n");
@@ -28,7 +28,7 @@ int main(int argc, char** argv)
     {
         exit(EXIT_FAILURE);
     }
-    int gmtoff = localNow.tm_gmtoff;
+    int gmtoff = (int)localNow.tm_gmtoff;
 
     double lng = mylng;
     double lat = mylat;
@@ -65,7 +65,8 @@ int main(int argc, char** argv)
     }
 
     char line[BUF_SIZE];
-    double prev_epoch = -1.0;
+    double prev_epoch = 0.0;
+    int has_prev_epoch = 0;
     while (fgets(line, sizeof line, stdin) != NULL)
     {
         // Trim leading whitespace
@@ -98,7 +99,7 @@ int main(int argc, char** argv)
         }
 
         char iso[DATE_BUF_SIZE];
-        if (epoch_to_iso8601_local(azi.epoch, iso, sizeof(iso)) != 0)
+        if (epoch_to_iso8601_local((time_t)azi.epoch, iso, sizeof(iso)) != 0)
         {
             exit(EXIT_FAILURE);
         }
@@ -107,9 +108,10 @@ int main(int argc, char** argv)
                iso,
                azi.epoch,
                fmod(azi.secofday + gmtoff, SECS_IN_DAY),
-               prev_epoch == -1. ? 0.0 : azi.epoch - prev_epoch,
+               has_prev_epoch ? azi.epoch - prev_epoch : 0.0,
                azi.azimuth);
         prev_epoch = azi.epoch;
+        has_prev_epoch = 1;
     }
     return EXIT_SUCCESS;
 }

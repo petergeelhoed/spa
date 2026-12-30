@@ -161,7 +161,7 @@ static double error_at(const CosineFitPoint* points,
 {
     CosineFit fit;
     return cosine_fit_fixed_period(points, count, period, &fit) ? fit.mse
-                                                                : INFINITY;
+                                                                : (double)INFINITY;
 }
 
 static int median_x_gap(const CosineFitPoint* points,
@@ -264,7 +264,8 @@ int cosine_fit_search_period(const CosineFitPoint* points,
         return 0;
     }
 
-    int steps = (int)fmax(1, steps_needed);
+    double bounded_steps = fmax(1.0, steps_needed);
+    int steps = (int)bounded_steps;
     double cycle_step = (max_cycles - min_cycles) / steps;
     double best_period = max_period;
     double best_error = INFINITY;

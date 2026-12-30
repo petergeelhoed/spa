@@ -8,7 +8,7 @@
 #include "libmyazi.h"
 #include "parseutil.h"
 
-void print_usage()
+static void print_usage(void)
 {
     printf("Calculates the position of the sun, given an epoch time.\n");
     printf("The default location is the my house.\n");
@@ -25,7 +25,7 @@ int main(int argc, char** argv)
     time_t now = time(NULL);
     struct tm localNow = {0};
     localtime_r(&now, &localNow);
-    int gmtoff = localNow.tm_gmtoff;
+    int gmtoff = (int)localNow.tm_gmtoff;
 
     double lng = mylng;
     double lat = mylat;

@@ -85,7 +85,7 @@ static int fit_and_report(CosineFitPoint* points,
                           double period)
 {
     cosine_fit_sort_by_x(points, count);
-    if (period == 0.0 &&
+    if (period <= 0.0 &&
         !cosine_fit_search_period(points, count, &period))
     {
         return 0;
