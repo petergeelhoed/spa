@@ -9,7 +9,16 @@
 #include "libmyazi.h"
 #include "parseutil.h"
 
+/** @file
+ * @brief Estimates local solar-noon times from input Unix timestamps.
+ *
+ * For each timestamp, iteratively adjusts the time until the solar azimuth
+ * approaches 180 degrees and prints the local timestamp and calculation data.
+ */
+
 const double HALF = 0.5;
+
+/** @brief Prints usage information and exits successfully. */
 static void print_usage(void)
 {
     printf("usage: date +%%s | azid\n\n-n <lat>\n-e <long>\n-t <gmtoffset "
@@ -17,6 +26,13 @@ static void print_usage(void)
     exit(EXIT_SUCCESS);
 }
 
+/**
+ * @brief Reads timestamps, converges to solar noon, and prints each result.
+ * @param argc Number of command-line arguments.
+ * @param argv Command-line argument strings.
+ * @return EXIT_SUCCESS on completion; a failure status if time conversion,
+ *         timestamp formatting, or input parsing fails.
+ */
 int main(int argc, char** argv)
 {
     (void)setlocale(LC_NUMERIC, "C");

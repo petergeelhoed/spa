@@ -7,6 +7,18 @@
 #include <stdlib.h>
 #include <string.h>
 
+/** @file
+ * @brief Command-line interface for fitting cosine models to sample data.
+ *
+ * The executable reads finite x/y pairs, performs fixed or automatic period
+ * fitting, writes model diagnostics to standard error, and writes residual
+ * pairs to standard output in their original input order.
+ */
+
+/**
+ * @brief Prints command-line syntax, model definition, and output descriptions.
+ * @param program Executable name or path, typically argv[0].
+ */
 static void print_usage(const char* program)
 {
     (void)fprintf(
@@ -20,6 +32,13 @@ static void print_usage(const char* program)
         program);
 }
 
+/**
+ * @brief Parses an optional fixed period from the command line.
+ * @param argc Number of command-line arguments.
+ * @param argv Command-line argument strings.
+ * @param period Receives the positive fixed period, or zero for auto-fit.
+ * @return Nonzero for valid arguments; zero otherwise.
+ */
 static int parse_period(int argc, char** argv, double* period)
 {
     *period = 0.0;
@@ -42,6 +61,14 @@ static int parse_period(int argc, char** argv, double* period)
     return 1;
 }
 
+/**
+ * @brief Prints fitted parameters and residuals in input order.
+ * @param points Fitted points, currently sorted by x.
+ * @param count Number of points.
+ * @param period Selected model period.
+ * @param fit Fitted model coefficients and error.
+ * @return Nonzero if output succeeds; zero if stdout cannot be flushed.
+ */
 static int report(CosineFitPoint* points,
                   size_t count,
                   double period,
@@ -80,6 +107,13 @@ static int report(CosineFitPoint* points,
     return 1;
 }
 
+/**
+ * @brief Orders observations, fits the model, then reports its results.
+ * @param points Point array to sort and fit.
+ * @param count Number of points.
+ * @param period Fixed positive period, or zero to search automatically.
+ * @return Nonzero on successful fitting and reporting.
+ */
 static int fit_and_report(CosineFitPoint* points,
                           size_t count,
                           double period)
@@ -100,6 +134,12 @@ static int fit_and_report(CosineFitPoint* points,
     return report(points, count, period, &fit);
 }
 
+/**
+ * @brief Parses options, reads samples, and runs the cosine fit.
+ * @param argc Number of command-line arguments.
+ * @param argv Command-line argument strings.
+ * @return EXIT_SUCCESS on success or help display; EXIT_FAILURE on error.
+ */
 int main(int argc, char** argv)
 {
     if (argc == 2 && strcmp(argv[1], "-h") == 0)

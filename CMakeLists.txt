@@ -163,6 +163,7 @@ if (DOXYGEN_FOUND)
     set(DOXYGEN_RECURSIVE YES)
     set(DOXYGEN_EXTRACT_ALL YES)
     doxygen_add_docs(doxygen
+        ${PROJECT_SOURCE_DIR}/docs/mainpage.dox
         ${PROJECT_SOURCE_DIR}/inc
         ${PROJECT_SOURCE_DIR}/src
         COMMENT "Generating API documentation with Doxygen"

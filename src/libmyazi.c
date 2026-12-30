@@ -5,13 +5,15 @@
 
 #include "libmyazi.h"
 
-// Function to calculate the length of a vector
+/** @file
+ * @brief Implementation of solar-position and local-time calculations.
+ */
+
 double calculate_length(double vec_x, double vec_y, double vec_z)
 {
     return sqrt((vec_x * vec_x) + (vec_y * vec_y) + (vec_z * vec_z));
 }
 
-// Function to normalize a vector
 void normalize_vector(double* vec_x, double* vec_y, double* vec_z)
 {
     double length = calculate_length(*vec_x, *vec_y, *vec_z);

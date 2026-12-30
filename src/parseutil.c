@@ -5,6 +5,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+/** @file
+ * @brief Strict numeric parsing helpers shared by the command-line programs.
+ */
+
 void skip_white(char** parseChar)
 {
     if (!parseChar || !*parseChar)

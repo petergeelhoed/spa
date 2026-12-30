@@ -18,6 +18,10 @@ static const double MAX_STEPS = 100000.0;
 
 static long iteration_count;
 
+/** @file
+ * @brief Least-squares cosine fitting, period search, and point ordering.
+ */
+
 double cosine_fit_phase_angle(double x_value, double origin, double period)
 {
     return TWO_PI * ((x_value - origin) / period);
@@ -28,6 +32,7 @@ double cosine_fit_value(const CosineFit* fit, double angle)
     return fit->offset + (fit->cosine * cos(angle)) + (fit->sine * sin(angle));
 }
 
+/** @brief Sort comparator for points in ascending x order. */
 static int compare_points(const void* lhs, const void* rhs)
 {
     const CosineFitPoint* left = lhs;
@@ -35,6 +40,7 @@ static int compare_points(const void* lhs, const void* rhs)
     return (left->x > right->x) - (left->x < right->x);
 }
 
+/** @brief Sort comparator for doubles in ascending numeric order. */
 static int compare_doubles(const void* lhs, const void* rhs)
 {
     double left = *(const double*)lhs;
@@ -42,6 +48,7 @@ static int compare_doubles(const void* lhs, const void* rhs)
     return (left > right) - (left < right);
 }
 
+/** @brief Sort comparator for points in original input order. */
 static int compare_input_order(const void* lhs, const void* rhs)
 {
     const CosineFitPoint* left = lhs;
@@ -50,6 +57,13 @@ static int compare_input_order(const void* lhs, const void* rhs)
            (left->input_order < right->input_order);
 }
 
+/**
+ * @brief Accumulates the normalized normal equations for a fixed period.
+ * @param points Samples sorted by x.
+ * @param count Number of samples.
+ * @param period Model period.
+ * @param matrix Augmented matrix to accumulate into; must start at zero.
+ */
 static void build_normal_equations(const CosineFitPoint* points,
                                    size_t count,
                                    double period,
@@ -72,6 +86,12 @@ static void build_normal_equations(const CosineFitPoint* points,
     }
 }
 
+/**
+ * @brief Selects and swaps the largest available pivot in one matrix column.
+ * @param matrix Augmented normal-equation matrix.
+ * @param col Column being processed.
+ * @return Nonzero when a finite, usable pivot is found.
+ */
 static int select_pivot(double matrix[COSINE_FIT_TERMS][COSINE_FIT_TERMS + 1],
                         int col)
 {
@@ -97,6 +117,11 @@ static int select_pivot(double matrix[COSINE_FIT_TERMS][COSINE_FIT_TERMS + 1],
     return 1;
 }
 
+/**
+ * @brief Solves the augmented three-term normal equations in place.
+ * @param matrix Matrix whose final column contains the right-hand side.
+ * @return Nonzero if elimination succeeds with usable pivots.
+ */
 static int solve(double matrix[COSINE_FIT_TERMS][COSINE_FIT_TERMS + 1])
 {
     for (int col = 0; col < COSINE_FIT_TERMS; ++col)
@@ -155,6 +180,13 @@ int cosine_fit_fixed_period(const CosineFitPoint* points,
            isfinite(fit->cosine) && isfinite(fit->sine);
 }
 
+/**
+ * @brief Evaluates fitting error at one period, returning infinity on failure.
+ * @param points Samples sorted by x.
+ * @param count Number of samples.
+ * @param period Candidate period.
+ * @return Mean squared error, or infinity if the fit cannot be calculated.
+ */
 static double error_at(const CosineFitPoint* points,
                        size_t count,
                        double period)
@@ -164,6 +196,13 @@ static double error_at(const CosineFitPoint* points,
                                                                 : (double)INFINITY;
 }
 
+/**
+ * @brief Computes the median positive spacing between sorted x values.
+ * @param points Samples sorted by x.
+ * @param count Number of samples.
+ * @param median Receives the median spacing.
+ * @return Nonzero on success; zero for invalid range or allocation failure.
+ */
 static int median_x_gap(const CosineFitPoint* points,
                         size_t count,
                         double* median)
@@ -196,6 +235,16 @@ static int median_x_gap(const CosineFitPoint* points,
     return 1;
 }
 
+/**
+ * @brief Refines a candidate period interval using golden-section search.
+ * @param points Samples sorted by x.
+ * @param count Number of samples.
+ * @param left Left period boundary.
+ * @param right Right period boundary.
+ * @param best_period Best sampled period.
+ * @param best_error Error for the best sampled period.
+ * @return Lowest-error period encountered.
+ */
 static double refine_period(const CosineFitPoint* points,
                             size_t count,
                             double left,
@@ -296,21 +345,25 @@ int cosine_fit_search_period(const CosineFitPoint* points,
     return 1;
 }
 
+/** @brief Sorts points by increasing x coordinate. */
 void cosine_fit_sort_by_x(CosineFitPoint* points, size_t count)
 {
     qsort(points, count, sizeof(*points), compare_points);
 }
 
+/** @brief Restores points to their original input order. */
 void cosine_fit_sort_by_input_order(CosineFitPoint* points, size_t count)
 {
     qsort(points, count, sizeof(*points), compare_input_order);
 }
 
+/** @brief Returns the number of fixed-period fit attempts so far. */
 long cosine_fit_iteration_count(void)
 {
     return iteration_count;
 }
 
+/** @brief Resets the fixed-period fit attempt counter. */
 void cosine_fit_reset_iteration_count(void)
 {
     iteration_count = 0;

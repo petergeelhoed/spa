@@ -10,6 +10,15 @@
 #define COSINE_FIT_INITIAL_CAPACITY 128
 #define COSINE_FIT_TOKEN_SIZE 256
 
+/** @file
+ * @brief Input parsing and dynamic storage for cosine-fit sample points.
+ */
+
+/**
+ * @brief Reads and parses one whitespace-delimited floating-point token.
+ * @param value Receives the parsed value.
+ * @return 1 for a number, 0 at clean end of input, or -1 for invalid input.
+ */
 static int read_number(double* value)
 {
     char token[COSINE_FIT_TOKEN_SIZE];
@@ -25,6 +34,14 @@ static int read_number(double* value)
     return 1;
 }
 
+/**
+ * @brief Appends a point, growing the allocated array when needed.
+ * @param points Address of the point array pointer.
+ * @param count Address of the current number of points.
+ * @param capacity Address of the allocated element capacity.
+ * @param point Sample to append; its input position is assigned here.
+ * @return Nonzero on success; zero if capacity overflows or allocation fails.
+ */
 static int append_point(CosineFitPoint** points,
                         size_t* count,
                         size_t* capacity,
