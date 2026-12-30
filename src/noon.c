@@ -48,7 +48,7 @@ static int epoch_to_iso8601_local(time_t epoch, char* out, size_t out_size)
 /** @brief Prints usage information and exits successfully. */
 static void print_usage(void)
 {
-    printf("usage: date +%%s | azid\n\n-n <lat>\n-e <long>\n-t <gmtoffset "
+    printf("usage: date +%%s | noon\n\n-n <lat>\n-e <long>\n-t <gmtoffset "
            "seconds>\n");
     exit(EXIT_SUCCESS);
 }
