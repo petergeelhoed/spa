@@ -37,6 +37,16 @@ add_library(myazi
          ${CMAKE_SOURCE_DIR}/inc
  )
 
+add_library(cosinefit
+    src/cosine_fit_math.c
+    src/cosine_fit_io.c
+)
+target_include_directories(cosinefit
+    PUBLIC
+        ${CMAKE_SOURCE_DIR}/inc
+)
+target_link_libraries(cosinefit PUBLIC myparse m)
+
 # Define GNU extensions for glibc (e.g., tm_gmtoff)
 target_compile_definitions(myazi PRIVATE _GNU_SOURCE)
 
@@ -44,6 +54,7 @@ target_compile_definitions(myazi PRIVATE _GNU_SOURCE)
 if (CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(myazi PRIVATE -Wall -Wextra -pedantic)
     target_compile_options(myparse PRIVATE -Wall -Wextra -pedantic)
+    target_compile_options(cosinefit PRIVATE -Wall -Wextra -pedantic)
 endif()
 
 # ---------- Executable: azi ----------
@@ -79,10 +90,10 @@ endif()
 target_link_libraries(azi PRIVATE myazi myparse m)
 target_link_libraries(noon PRIVATE myazi myparse m)
 target_link_libraries(sun PRIVATE myazi myparse m)
-target_link_libraries(cosine_fit PRIVATE myparse m)
+target_link_libraries(cosine_fit PRIVATE cosinefit myparse m)
 
 # Library & executable
-install(TARGETS myazi myparse azi noon cosine_fit
+install(TARGETS myazi myparse cosinefit azi noon cosine_fit
         RUNTIME DESTINATION bin
         LIBRARY DESTINATION lib
         ARCHIVE DESTINATION lib)
