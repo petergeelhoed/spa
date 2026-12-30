@@ -2,21 +2,16 @@
 #define COSINE_FIT_H
 
 #include <stddef.h>
+#include "fit_point.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /**
- * @brief An observed x/y sample and its original input position.
+ * @brief Backward-compatible name for the shared fitting sample type.
  */
-typedef struct
-{
-    /** @brief Independent variable. */
-    double x, y;
-    /** @brief Zero-based position in the input sequence. */
-    size_t input_order;
-} CosineFitPoint;
+typedef FitPoint CosineFitPoint;
 
 /**
  * @brief Coefficients and mean squared error of a cosine fit.

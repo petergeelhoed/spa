@@ -19,7 +19,8 @@ spa/
 ├── PROGRAM_STRUCTURE.md    # This architecture and structure guide
 ├── inc/
 │   ├── libmyazi.h          # Solar-position library API and shared constants
-│   └── cosine_fit.h        # Public cosine fitting library API
+│   ├── cosine_fit.h        # Public cosine fitting library API
+│   └── fit_point.h         # Shared x/y sample type
 ├── src/
 │   ├── libmyazi.c          # Solar-position calculations
 │   ├── parseutil.c         # Integer and double parsing

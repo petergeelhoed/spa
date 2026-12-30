@@ -1,5 +1,5 @@
-#include "cosine_fit.h"
 #include "fit_io.h"
+#include "fit_point.h"
 #include "parseutil.h"
 
 #include <math.h>
@@ -42,10 +42,10 @@ static int read_number(double* value)
  * @param point Sample to append; its input position is assigned here.
  * @return Nonzero on success; zero if capacity overflows or allocation fails.
  */
-static int append_point(CosineFitPoint** points,
+static int append_point(FitPoint** points,
                         size_t* count,
                         size_t* capacity,
-                        CosineFitPoint point)
+                        FitPoint point)
 {
     if (*count == *capacity)
     {
@@ -57,7 +57,7 @@ static int append_point(CosineFitPoint** points,
             (void)fprintf(stderr, "Too many input points.\n");
             return 0;
         }
-        CosineFitPoint* tmp =
+        FitPoint* tmp =
             realloc(*points, next * sizeof(**points));
         if (!tmp)
         {
@@ -72,12 +72,12 @@ static int append_point(CosineFitPoint** points,
     return 1;
 }
 
-int fit_read_points(CosineFitPoint** points,
+int fit_read_points(FitPoint** points,
                     size_t* count,
                     size_t minimum_points)
 {
     size_t capacity = 0;
-    CosineFitPoint point = {0};
+    FitPoint point = {0};
     int status;
     while ((status = read_number(&point.x)) == 1)
     {

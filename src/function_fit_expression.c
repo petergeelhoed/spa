@@ -1,5 +1,5 @@
 #include "function_fit.h"
-#include "cosine_fit.h"
+#include "fit_point.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -869,7 +869,7 @@ int function_fit_evaluate(const FunctionFitExpression* expression,
  * @return Nonzero if all evaluations and the accumulated error are finite.
  */
 static int evaluate_points(const FunctionFitExpression* expression,
-                           const CosineFitPoint* points,
+                           const FitPoint* points,
                            size_t count,
                            const double* parameters,
                            double* values,
@@ -1022,7 +1022,7 @@ static int allocate_workspace(size_t count,
  * @return Nonzero if a valid derivative can be computed for every parameter.
  */
 static int calculate_jacobian(const FunctionFitExpression* expression,
-                              const CosineFitPoint* points,
+                              const FitPoint* points,
                               size_t count,
                               size_t parameter_count,
                               double* parameters,
@@ -1089,7 +1089,7 @@ static int calculate_jacobian(const FunctionFitExpression* expression,
  * @return Largest absolute gradient component.
  */
 static double build_normal_equations(
-    const CosineFitPoint* points,
+    const FitPoint* points,
     size_t count,
     size_t parameter_count,
     const FitWorkspace* workspace,
@@ -1144,7 +1144,7 @@ static double build_normal_equations(
  */
 static void try_damped_step(
     const FunctionFitExpression* expression,
-    const CosineFitPoint* points,
+    const FitPoint* points,
     size_t count,
     size_t parameter_count,
     double* parameters,
@@ -1233,7 +1233,7 @@ static void try_damped_step(
  *         invalid function values, or failure to converge.
  */
 int function_fit_run(FunctionFitExpression* expression,
-                     const CosineFitPoint* points,
+                     const FitPoint* points,
                      size_t count,
                      double* mse,
                      size_t* iterations,

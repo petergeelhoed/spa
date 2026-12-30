@@ -3,7 +3,7 @@
 
 #include <stddef.h>
 
-#include "cosine_fit.h"
+#include "fit_point.h"
 
 typedef struct FunctionFitExpression FunctionFitExpression;
 
@@ -22,7 +22,7 @@ int function_fit_set_initial(FunctionFitExpression* expression,
                              char* error,
                              size_t error_size);
 int function_fit_run(FunctionFitExpression* expression,
-                     const CosineFitPoint* points,
+                     const FitPoint* points,
                      size_t count,
                      double* mse,
                      size_t* iterations,

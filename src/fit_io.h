@@ -1,7 +1,7 @@
 #ifndef FIT_IO_H
 #define FIT_IO_H
 
-#include "cosine_fit.h"
+#include "fit_point.h"
 
 /**
  * @brief Reads finite x/y sample pairs from standard input.
@@ -11,7 +11,7 @@
  * @return Nonzero on success; zero for malformed input, too few points, or
  *         allocation failure.
  */
-int fit_read_points(CosineFitPoint** points, size_t* count,
+int fit_read_points(FitPoint** points, size_t* count,
                     size_t minimum_points);
 
 #endif

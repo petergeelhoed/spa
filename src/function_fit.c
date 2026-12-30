@@ -1,6 +1,6 @@
 #include "function_fit.h"
-#include "cosine_fit.h"
 #include "fit_io.h"
+#include "fit_point.h"
 #include "parseutil.h"
 
 #include <locale.h>
@@ -150,7 +150,7 @@ static int fit_and_report(FunctionFitExpression* expression,
                           const char* function_text,
                           char* error)
 {
-    CosineFitPoint* points = NULL;
+    FitPoint* points = NULL;
     size_t count = 0;
     if (!fit_read_points(&points, &count,
                          function_fit_parameter_count(expression) + 1))
