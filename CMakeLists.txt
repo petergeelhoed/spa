@@ -162,3 +162,36 @@ include(CTest)
 enable_testing()
 add_subdirectory(tests)
 
+find_program(CLANG_TIDY_EXE
+    NAMES
+        clang-tidy-19
+        clang-tidy-18
+        clang-tidy-17
+        clang-tidy-16
+        clang-tidy-15
+        clang-tidy
+)
+
+file(GLOB_RECURSE TIDY_SOURCES CONFIGURE_DEPENDS
+    ${PROJECT_SOURCE_DIR}/src/*.c
+    ${PROJECT_SOURCE_DIR}/inc/*.h
+    ${PROJECT_SOURCE_DIR}/tests/*.c
+)
+
+if (CLANG_TIDY_EXE)
+    add_custom_target(clang-tidy
+        COMMAND ${CLANG_TIDY_EXE}
+            -p ${CMAKE_BINARY_DIR}
+            --extra-arg=-Wno-unknown-warning-option
+            --extra-arg=-Wno-error=unknown-warning-option
+            ${TIDY_SOURCES}
+        COMMENT "Running clang-tidy over C sources"
+    )
+else()
+    add_custom_target(clang-tidy
+        COMMAND ${CMAKE_COMMAND} -E echo "clang-tidy not found"
+        COMMAND ${CMAKE_COMMAND} -E false
+        COMMENT "clang-tidy is required for clang-tidy target"
+    )
+endif()
+

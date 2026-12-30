@@ -1,9 +1,8 @@
-#include <getopt.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
-#include <unistd.h>
+#include <unistd.h> // IWYU pragma: keep
 
 #include "libmyazi.h"
 #include "parseutil.h"
@@ -22,7 +21,10 @@ int main(int argc, char** argv)
 
     time_t now = time(NULL);
     struct tm localNow = {0};
-    localtime_r(&now, &localNow);
+    if (localtime_r(&now, &localNow) == NULL)
+    {
+        return EXIT_FAILURE;
+    }
     int gmtoff = (int)localNow.tm_gmtoff;
 
     double lng = mylng;
@@ -59,12 +61,9 @@ int main(int argc, char** argv)
     }
 
     char line[BUF_SIZE];
-    size_t lineno = 0;
 
     while (fgets(line, sizeof line, stdin) != NULL)
     {
-        lineno++;
-
         // Trim leading whitespace
         char* parseChar = line;
         while (*parseChar && (*parseChar == ' ' || *parseChar == '\t' || *parseChar == '\r' ||

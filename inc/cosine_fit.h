@@ -26,7 +26,7 @@ int cosine_fit_fixed_period(const CosineFitPoint* points,
                             CosineFit* fit);
 int cosine_fit_search_period(const CosineFitPoint* points,
                              size_t count,
-                             double* period);
+                             double* result);
 int cosine_fit_read_points(CosineFitPoint** points, size_t* count);
 
 #ifdef __cplusplus
