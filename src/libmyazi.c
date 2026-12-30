@@ -1,13 +1,9 @@
 #include <math.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <time.h>
 
 #include "libmyazi.h"
-#include "libmyazi_internal.h"
 
 /** @file
- * @brief Implementation of solar-position and local-time calculations.
+ * @brief Implementation of solar-position calculations.
  */
 
 const double RADPI = 57.29577951308237993927;
@@ -114,22 +110,4 @@ void calcazi(struct azizen* ret)
     ret->zenith = D180 / 2 - SolZenith * RADPI;
     ret->azimuth = solAzi * RADPI;
     ret->cos = solX * panx + solY * pany + solZ * panz;
-}
-
-int epoch_to_iso8601_local(time_t epoch, char* out, size_t out_size)
-{
-    struct tm tm_local;
-    if (out == NULL || out_size < DATE_BUF_SIZE)
-    {
-        return -1;
-    }
-    if (localtime_r(&epoch, &tm_local) == NULL)
-    {
-        return -2;
-    }
-    if (strftime(out, out_size, "%Y-%m-%dT%H:%M:%S", &tm_local) == 0)
-    {
-        return -3;
-    }
-    return 0;
 }

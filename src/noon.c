@@ -1,13 +1,13 @@
 #include <getopt.h> // IWYU pragma: keep
 #include <locale.h>
 #include <math.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
 #include <unistd.h> // IWYU pragma: keep
 
 #include "libmyazi.h"
-#include "libmyazi_internal.h"
 #include "parseutil.h"
 
 /** @file
@@ -18,6 +18,32 @@
  */
 
 const double HALF = 0.5;
+
+/**
+ * @brief Formats a timestamp as local ISO 8601 date and time.
+ * @param epoch Unix timestamp in seconds.
+ * @param out Destination buffer.
+ * @param out_size Buffer size in bytes; must hold the formatted timestamp.
+ * @return 0 on success; a negative value if validation, conversion, or
+ *         formatting fails.
+ */
+static int epoch_to_iso8601_local(time_t epoch, char* out, size_t out_size)
+{
+    struct tm tm_local;
+    if (out == NULL || out_size < DATE_BUF_SIZE)
+    {
+        return -1;
+    }
+    if (localtime_r(&epoch, &tm_local) == NULL)
+    {
+        return -2;
+    }
+    if (strftime(out, out_size, "%Y-%m-%dT%H:%M:%S", &tm_local) == 0)
+    {
+        return -3;
+    }
+    return 0;
+}
 
 /** @brief Prints usage information and exits successfully. */
 static void print_usage(void)
