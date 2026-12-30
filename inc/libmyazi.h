@@ -70,7 +70,7 @@ struct azizen
  * @param vec_z Z component.
  * @return The vector length.
  */
-double calculate_length(double vec_x, double vec_y, double vec_z);
+
 
 /**
  * @brief Normalizes a three-dimensional vector in place.

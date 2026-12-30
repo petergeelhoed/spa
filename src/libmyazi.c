@@ -22,7 +22,7 @@ const double mylat = 51.836;
 const double myPanAzi = 210;
 const double myPanZen = 10;
 
-double calculate_length(double vec_x, double vec_y, double vec_z)
+static double calculate_length(double vec_x, double vec_y, double vec_z)
 {
     return sqrt((vec_x * vec_x) + (vec_y * vec_y) + (vec_z * vec_z));
 }
