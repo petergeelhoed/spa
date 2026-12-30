@@ -246,7 +246,7 @@ under `build/tests/`.
 
 ## Build and Test Commands
 
-Debug configure, build, and test:
+Debug configure, build, Doxygen generation, and test:
 
 ```bash
 cmake --workflow --preset debug

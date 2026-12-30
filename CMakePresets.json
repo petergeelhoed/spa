@@ -47,6 +47,13 @@
       "configurePreset": "debug"
     },
     {
+      "name": "debug-doxygen",
+      "displayName": "Generate Debug API documentation",
+      "inherits": "base-build",
+      "configurePreset": "debug",
+      "targets": ["doxygen"]
+    },
+    {
       "name": "release",
       "displayName": "Build Release (all)",
       "inherits": "base-build",
@@ -91,10 +98,11 @@
   "workflowPresets": [
     {
       "name": "debug",
-      "displayName": "Debug: configure + build + test",
+      "displayName": "Debug: configure + build + docs + test",
       "steps": [
         { "type": "configure", "name": "debug" },
         { "type": "build",     "name": "debug" },
+        { "type": "build",     "name": "debug-doxygen" },
         { "type": "test",      "name": "debug_ctest" }
       ]
     },
