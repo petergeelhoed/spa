@@ -14,6 +14,21 @@
 #define MAX_EXPRESSION_PARAMETERS 32
 #define MAX_EXPRESSION_DEPTH 64
 #define MAX_FIT_ITERATIONS 200
+#define MAX_IDENTIFIER_LENGTH 63U
+#define PARAMETER_NAME_SIZE (MAX_IDENTIFIER_LENGTH + 1U)
+#define PI_VALUE 3.14159265358979323846
+#define E_VALUE 2.71828182845904523536
+#define INITIAL_DAMPING 1e-3
+#define FINITE_DIFFERENCE_STEP 1e-5
+#define CENTRAL_DIFFERENCE_SCALE 2.0
+#define GRADIENT_TOLERANCE 1e-10
+#define MAX_DAMPING_ATTEMPTS 24
+#define MIN_DAMPING 1e-12
+#define MAX_DAMPING 1e12
+#define DAMPING_GROWTH 10.0
+#define DAMPING_SHRINK 3.0
+#define IMPROVEMENT_TOLERANCE 1e-12
+#define PARAMETER_STEP_TOLERANCE 1e-8
 
 typedef enum
 {
@@ -46,7 +61,7 @@ typedef struct
 
 typedef struct
 {
-    char name[64];
+    char name[PARAMETER_NAME_SIZE];
     double value;
     int has_initial;
 } FitParameter;
@@ -69,13 +84,25 @@ typedef struct
     size_t error_size;
 } Parser;
 
+typedef struct
+{
+    double* values;
+    double* trial_values;
+    double* positive_values;
+    double* negative_values;
+    double* jacobian;
+    double* trial_parameters;
+} FitWorkspace;
+
 static void set_error(char* error, size_t error_size, const char* message)
 {
     if (error && error_size)
     {
         size_t length = strlen(message);
         if (length >= error_size)
+        {
             length = error_size - 1;
+        }
         (void)memcpy(error, message, length);
         error[length] = '\0';
     }
@@ -136,144 +163,168 @@ static int get_parameter(Parser* parser, const char* name, size_t length)
 static NodeType function_type(const char* name, size_t length)
 {
     if (length == 4 && strncmp(name, "sqrt", length) == 0)
+    {
         return NODE_SQRT;
+    }
     if (length == 3 && strncmp(name, "sin", length) == 0)
+    {
         return NODE_SIN;
+    }
     if (length == 3 && strncmp(name, "cos", length) == 0)
+    {
         return NODE_COS;
+    }
     if (length == 3 && strncmp(name, "tan", length) == 0)
+    {
         return NODE_TAN;
+    }
     if (length == 3 && strncmp(name, "exp", length) == 0)
+    {
         return NODE_EXP;
+    }
     if (length == 3 && strncmp(name, "log", length) == 0)
+    {
         return NODE_LOG;
+    }
     if (length == 3 && strncmp(name, "abs", length) == 0)
+    {
         return NODE_ABS;
+    }
     return NODE_NUMBER;
 }
 
+/* The recursive-descent grammar is bounded by MAX_EXPRESSION_DEPTH. */
+// NOLINTBEGIN(misc-no-recursion)
 static int parse_expression(Parser* parser);
 static int parse_unary(Parser* parser);
+
+static int parse_nested_expression(Parser* parser,
+                                   const char* closing_error)
+{
+    if (parser->depth == MAX_EXPRESSION_DEPTH)
+    {
+        set_error(parser->error, parser->error_size,
+                  "Function expression is nested too deeply.");
+        return -1;
+    }
+    parser->cursor++;
+    parser->depth++;
+    int result = parse_expression(parser);
+    parser->depth--;
+    if (result < 0)
+    {
+        return -1;
+    }
+    skip_space(parser);
+    if (*parser->cursor != ')')
+    {
+        set_error(parser->error, parser->error_size, closing_error);
+        return -1;
+    }
+    parser->cursor++;
+    return result;
+}
+
+static int parse_number(Parser* parser)
+{
+    errno = 0;
+    char* end = NULL;
+    double value = strtod(parser->cursor, &end);
+    if (end == parser->cursor || errno == ERANGE || !isfinite(value))
+    {
+        set_error(parser->error, parser->error_size,
+                  "Invalid numeric value in function expression.");
+        return -1;
+    }
+    parser->cursor = end;
+    ExpressionNode node = {NODE_NUMBER, -1, -1, 0, value};
+    return add_node(parser, node);
+}
+
+static int parse_function_call(Parser* parser,
+                               const char* name,
+                               size_t length)
+{
+    NodeType type = function_type(name, length);
+    if (type == NODE_NUMBER)
+    {
+        set_error(parser->error, parser->error_size,
+                  "Unsupported function in expression.");
+        return -1;
+    }
+    int argument = parse_nested_expression(
+        parser, "Expected ')' after function argument.");
+    if (argument < 0)
+    {
+        return -1;
+    }
+    return make_node(parser, type, argument, -1);
+}
+
+static int parse_identifier(Parser* parser)
+{
+    char name[PARAMETER_NAME_SIZE];
+    size_t length = 0;
+    while (isalnum((unsigned char)*parser->cursor) ||
+           *parser->cursor == '_')
+    {
+        if (length == MAX_IDENTIFIER_LENGTH)
+        {
+            set_error(parser->error, parser->error_size,
+                      "Identifiers must be at most 63 characters.");
+            return -1;
+        }
+        name[length++] = *parser->cursor++;
+    }
+    name[length] = '\0';
+    skip_space(parser);
+
+    if (*parser->cursor == '(')
+    {
+        return parse_function_call(parser, name, length);
+    }
+    if (strcmp(name, "x") == 0)
+    {
+        ExpressionNode node = {NODE_X, -1, -1, 0, 0.0};
+        return add_node(parser, node);
+    }
+    if (strcmp(name, "pi") == 0 || strcmp(name, "e") == 0)
+    {
+        double value = strcmp(name, "pi") == 0 ? PI_VALUE : E_VALUE;
+        ExpressionNode node = {NODE_NUMBER, -1, -1, 0, value};
+        return add_node(parser, node);
+    }
+    if (function_type(name, length) != NODE_NUMBER)
+    {
+        set_error(parser->error, parser->error_size,
+                  "Function names must be followed by parentheses.");
+        return -1;
+    }
+    int parameter = get_parameter(parser, name, length);
+    if (parameter < 0)
+    {
+        return -1;
+    }
+    ExpressionNode node = {NODE_PARAMETER, -1, -1, (size_t)parameter, 0.0};
+    return add_node(parser, node);
+}
 
 static int parse_primary(Parser* parser)
 {
     skip_space(parser);
     if (*parser->cursor == '(')
     {
-        if (parser->depth == MAX_EXPRESSION_DEPTH)
-        {
-            set_error(parser->error, parser->error_size,
-                      "Function expression is nested too deeply.");
-            return -1;
-        }
-        parser->cursor++;
-        parser->depth++;
-        int result = parse_expression(parser);
-        parser->depth--;
-        skip_space(parser);
-        if (*parser->cursor != ')')
-        {
-            set_error(parser->error, parser->error_size,
-                      "Expected ')' in function expression.");
-            return -1;
-        }
-        parser->cursor++;
-        return result;
+        return parse_nested_expression(
+            parser, "Expected ')' in function expression.");
     }
-
     if (isdigit((unsigned char)*parser->cursor) || *parser->cursor == '.')
     {
-        errno = 0;
-        char* end = NULL;
-        double value = strtod(parser->cursor, &end);
-        if (end == parser->cursor || errno == ERANGE || !isfinite(value))
-        {
-            set_error(parser->error, parser->error_size,
-                      "Invalid numeric value in function expression.");
-            return -1;
-        }
-        parser->cursor = end;
-        ExpressionNode node = {NODE_NUMBER, -1, -1, 0, value};
-        return add_node(parser, node);
+        return parse_number(parser);
     }
-
     if (isalpha((unsigned char)*parser->cursor) || *parser->cursor == '_')
     {
-        char name[64];
-        size_t length = 0;
-        while (isalnum((unsigned char)*parser->cursor) ||
-               *parser->cursor == '_')
-        {
-            if (length == sizeof(name) - 1)
-            {
-                set_error(parser->error, parser->error_size,
-                          "Identifiers must be at most 63 characters.");
-                return -1;
-            }
-            name[length++] = *parser->cursor++;
-        }
-        name[length] = '\0';
-        skip_space(parser);
-
-        if (*parser->cursor == '(')
-        {
-            NodeType type = function_type(name, length);
-            if (type == NODE_NUMBER)
-            {
-                set_error(parser->error, parser->error_size,
-                          "Unsupported function in expression.");
-                return -1;
-            }
-            if (parser->depth == MAX_EXPRESSION_DEPTH)
-            {
-                set_error(parser->error, parser->error_size,
-                          "Function expression is nested too deeply.");
-                return -1;
-            }
-            parser->cursor++;
-            parser->depth++;
-            int argument = parse_expression(parser);
-            parser->depth--;
-            skip_space(parser);
-            if (*parser->cursor != ')')
-            {
-                set_error(parser->error, parser->error_size,
-                          "Expected ')' after function argument.");
-                return -1;
-            }
-            parser->cursor++;
-            return make_node(parser, type, argument, -1);
-        }
-
-        if (strcmp(name, "x") == 0)
-        {
-            ExpressionNode node = {NODE_X, -1, -1, 0, 0.0};
-            return add_node(parser, node);
-        }
-        if (strcmp(name, "pi") == 0 || strcmp(name, "e") == 0)
-        {
-            double value = strcmp(name, "pi") == 0
-                               ? 3.14159265358979323846
-                               : 2.71828182845904523536;
-            ExpressionNode node = {NODE_NUMBER, -1, -1, 0, value};
-            return add_node(parser, node);
-        }
-        if (function_type(name, length) != NODE_NUMBER)
-        {
-            set_error(parser->error, parser->error_size,
-                      "Function names must be followed by parentheses.");
-            return -1;
-        }
-        int parameter = get_parameter(parser, name, length);
-        if (parameter < 0)
-        {
-            return -1;
-        }
-        ExpressionNode node = {NODE_PARAMETER, -1, -1,
-                               (size_t)parameter, 0.0};
-        return add_node(parser, node);
+        return parse_identifier(parser);
     }
-
     set_error(parser->error, parser->error_size,
               "Expected a number, identifier, or parenthesized expression.");
     return -1;
@@ -289,8 +340,16 @@ static int parse_power(Parser* parser)
     skip_space(parser);
     if (*parser->cursor == '^')
     {
+        if (parser->depth == MAX_EXPRESSION_DEPTH)
+        {
+            set_error(parser->error, parser->error_size,
+                      "Function expression is nested too deeply.");
+            return -1;
+        }
         parser->cursor++;
+        parser->depth++;
         int right = parse_unary(parser);
+        parser->depth--;
         if (right < 0)
         {
             return -1;
@@ -303,18 +362,21 @@ static int parse_power(Parser* parser)
 static int parse_unary(Parser* parser)
 {
     skip_space(parser);
-    if (*parser->cursor == '+')
+    int negate = 0;
+    while (*parser->cursor == '+' || *parser->cursor == '-')
     {
+        if (*parser->cursor == '-')
+        {
+            negate = !negate;
+        }
         parser->cursor++;
-        return parse_unary(parser);
     }
-    if (*parser->cursor == '-')
+    int operand = parse_power(parser);
+    if (operand < 0 || !negate)
     {
-        parser->cursor++;
-        int operand = parse_unary(parser);
-        return operand < 0 ? -1 : make_node(parser, NODE_NEGATE, operand, -1);
+        return operand;
     }
-    return parse_power(parser);
+    return make_node(parser, NODE_NEGATE, operand, -1);
 }
 
 static int parse_term(Parser* parser)
@@ -329,11 +391,17 @@ static int parse_term(Parser* parser)
         skip_space(parser);
         NodeType type;
         if (*parser->cursor == '*')
+        {
             type = NODE_MULTIPLY;
+        }
         else if (*parser->cursor == '/')
+        {
             type = NODE_DIVIDE;
+        }
         else
+        {
             return left;
+        }
         parser->cursor++;
         int right = parse_unary(parser);
         if (right < 0)
@@ -360,11 +428,17 @@ static int parse_expression(Parser* parser)
         skip_space(parser);
         NodeType type;
         if (*parser->cursor == '+')
+        {
             type = NODE_ADD;
+        }
         else if (*parser->cursor == '-')
+        {
             type = NODE_SUBTRACT;
+        }
         else
+        {
             return left;
+        }
         parser->cursor++;
         int right = parse_term(parser);
         if (right < 0)
@@ -378,13 +452,16 @@ static int parse_expression(Parser* parser)
         }
     }
 }
+// NOLINTEND(misc-no-recursion)
 
 FunctionFitExpression* function_fit_parse(const char* text,
                                           char* error,
                                           size_t error_size)
 {
     if (error && error_size)
+    {
         error[0] = '\0';
+    }
     if (!text || !*text || strlen(text) > MAX_EXPRESSION_LENGTH)
     {
         set_error(error, error_size,
@@ -469,100 +546,164 @@ int function_fit_set_initial(FunctionFitExpression* expression,
     return 0;
 }
 
-static int evaluate_node(const FunctionFitExpression* expression,
-                         int index,
-                         double x,
-                         const double* parameters,
-                         double* result)
+static int evaluate_unary(NodeType type, double argument, double* result)
 {
-    const ExpressionNode* node = &expression->nodes[index];
-    if (node->type == NODE_NUMBER)
-        *result = node->number;
-    else if (node->type == NODE_X)
-        *result = x;
-    else if (node->type == NODE_PARAMETER)
-        *result = parameters[node->parameter];
-    else
+    switch (type)
     {
-        double left;
-        if (!evaluate_node(expression, node->left, x, parameters, &left))
+    case NODE_NEGATE:
+        *result = -argument;
+        break;
+    case NODE_SQRT:
+        if (argument < 0.0)
+        {
             return 0;
-        if (node->type == NODE_NEGATE)
-            *result = -left;
-        else if (node->type == NODE_SQRT)
-        {
-            if (left < 0.0)
-                return 0;
-            *result = sqrt(left);
         }
-        else if (node->type == NODE_SIN)
-            *result = sin(left);
-        else if (node->type == NODE_COS)
-            *result = cos(left);
-        else if (node->type == NODE_TAN)
-            *result = tan(left);
-        else if (node->type == NODE_EXP)
-            *result = exp(left);
-        else if (node->type == NODE_LOG)
+        *result = sqrt(argument);
+        break;
+    case NODE_SIN:
+        *result = sin(argument);
+        break;
+    case NODE_COS:
+        *result = cos(argument);
+        break;
+    case NODE_TAN:
+        *result = tan(argument);
+        break;
+    case NODE_EXP:
+        *result = exp(argument);
+        break;
+    case NODE_LOG:
+        if (argument <= 0.0)
         {
-            if (left <= 0.0)
-                return 0;
-            *result = log(left);
+            return 0;
         }
-        else if (node->type == NODE_ABS)
-            *result = fabs(left);
-        else
-        {
-            double right;
-            if (!evaluate_node(expression, node->right, x, parameters, &right))
-                return 0;
-            switch (node->type)
-            {
-            case NODE_ADD:
-                *result = left + right;
-                break;
-            case NODE_SUBTRACT:
-                *result = left - right;
-                break;
-            case NODE_MULTIPLY:
-                *result = left * right;
-                break;
-            case NODE_DIVIDE:
-                if (fpclassify(right) == FP_ZERO)
-                    return 0;
-                *result = left / right;
-                break;
-            case NODE_POWER:
-                *result = pow(left, right);
-                break;
-            case NODE_NUMBER:
-            case NODE_X:
-            case NODE_PARAMETER:
-            case NODE_NEGATE:
-            case NODE_SQRT:
-            case NODE_SIN:
-            case NODE_COS:
-            case NODE_TAN:
-            case NODE_EXP:
-            case NODE_LOG:
-            case NODE_ABS:
-                return 0;
-            default:
-                return 0;
-            }
-        }
+        *result = log(argument);
+        break;
+    case NODE_ABS:
+        *result = fabs(argument);
+        break;
+    case NODE_NUMBER:
+    case NODE_X:
+    case NODE_PARAMETER:
+    case NODE_ADD:
+    case NODE_SUBTRACT:
+    case NODE_MULTIPLY:
+    case NODE_DIVIDE:
+    case NODE_POWER:
+    default:
+        return 0;
     }
     return isfinite(*result);
 }
 
+static int evaluate_binary(NodeType type,
+                           double left,
+                           double right,
+                           double* result)
+{
+    switch (type)
+    {
+    case NODE_ADD:
+        *result = left + right;
+        break;
+    case NODE_SUBTRACT:
+        *result = left - right;
+        break;
+    case NODE_MULTIPLY:
+        *result = left * right;
+        break;
+    case NODE_DIVIDE:
+        if (fpclassify(right) == FP_ZERO)
+        {
+            return 0;
+        }
+        *result = left / right;
+        break;
+    case NODE_POWER:
+        *result = pow(left, right);
+        break;
+    case NODE_NUMBER:
+    case NODE_X:
+    case NODE_PARAMETER:
+    case NODE_NEGATE:
+    case NODE_SQRT:
+    case NODE_SIN:
+    case NODE_COS:
+    case NODE_TAN:
+    case NODE_EXP:
+    case NODE_LOG:
+    case NODE_ABS:
+    default:
+        return 0;
+    }
+    return isfinite(*result);
+}
+
+// AST evaluation recurses only through the bounded expression tree.
+// NOLINTBEGIN(misc-no-recursion)
+static int evaluate_node(const FunctionFitExpression* expression,
+                         int index,
+                         double independent_variable,
+                         const double* parameters,
+                         double* result)
+{
+    const ExpressionNode* node = &expression->nodes[index];
+    switch (node->type)
+    {
+    case NODE_NUMBER:
+        *result = node->number;
+        return 1;
+    case NODE_X:
+        *result = independent_variable;
+        return 1;
+    case NODE_PARAMETER:
+        *result = parameters[node->parameter];
+        return 1;
+    case NODE_NEGATE:
+    case NODE_SQRT:
+    case NODE_SIN:
+    case NODE_COS:
+    case NODE_TAN:
+    case NODE_EXP:
+    case NODE_LOG:
+    case NODE_ABS:
+    {
+        double argument;
+        return evaluate_node(expression, node->left, independent_variable,
+                             parameters, &argument) &&
+               evaluate_unary(node->type, argument, result);
+    }
+    case NODE_ADD:
+    case NODE_SUBTRACT:
+    case NODE_MULTIPLY:
+    case NODE_DIVIDE:
+    case NODE_POWER:
+    {
+        double left;
+        double right;
+        return evaluate_node(expression, node->left, independent_variable,
+                             parameters, &left) &&
+               evaluate_node(expression, node->right, independent_variable,
+                             parameters, &right) &&
+               evaluate_binary(node->type, left, right, result);
+    }
+    default:
+        return 0;
+    }
+}
+// NOLINTEND(misc-no-recursion)
+
 int function_fit_evaluate(const FunctionFitExpression* expression,
-                          double x,
+                          double independent_variable,
                           double* result)
 {
     double parameters[MAX_EXPRESSION_PARAMETERS];
     for (size_t i = 0; i < expression->parameter_count; ++i)
+    {
         parameters[i] = expression->parameters[i].value;
-    return evaluate_node(expression, expression->root, x, parameters, result);
+    }
+    return evaluate_node(expression, expression->root, independent_variable,
+                         parameters, result);
 }
 
 static int evaluate_points(const FunctionFitExpression* expression,
@@ -575,16 +716,21 @@ static int evaluate_points(const FunctionFitExpression* expression,
     double sum = 0.0;
     for (size_t i = 0; i < count; ++i)
     {
-        if (!evaluate_node(expression, expression->root, points[i].x,
-                           parameters, &values[i]))
+        if (!evaluate_node(expression, expression->root, points[i].x, parameters, &values[i]))
+        {
             return 0;
+        }
         double residual = points[i].y - values[i];
         sum += residual * residual;
         if (!isfinite(sum))
+        {
             return 0;
+        }
     }
     if (sum_squared_error)
+    {
         *sum_squared_error = sum;
+    }
     return 1;
 }
 
@@ -599,11 +745,14 @@ static int solve_system(double matrix[MAX_EXPRESSION_PARAMETERS]
         for (size_t row = col + 1; row < size; ++row)
         {
             if (fabs(matrix[row][col]) > fabs(matrix[pivot][col]))
+            {
                 pivot = row;
+            }
         }
-        if (!isfinite(matrix[pivot][col]) ||
-            fpclassify(matrix[pivot][col]) == FP_ZERO)
+        if (!isfinite(matrix[pivot][col]) || fpclassify(matrix[pivot][col]) == FP_ZERO)
+        {
             return 0;
+        }
         for (size_t j = col; j <= size; ++j)
         {
             double tmp = matrix[col][j];
@@ -614,7 +763,9 @@ static int solve_system(double matrix[MAX_EXPRESSION_PARAMETERS]
         {
             double factor = matrix[row][col] / matrix[col][col];
             for (size_t j = col; j <= size; ++j)
+            {
                 matrix[row][j] -= factor * matrix[col][j];
+            }
         }
     }
     for (size_t reverse = size; reverse > 0; --reverse)
@@ -622,12 +773,233 @@ static int solve_system(double matrix[MAX_EXPRESSION_PARAMETERS]
         size_t row = reverse - 1;
         double value = matrix[row][size];
         for (size_t col = row + 1; col < size; ++col)
+        {
             value -= matrix[row][col] * solution[col];
+        }
         solution[row] = value / matrix[row][row];
         if (!isfinite(solution[row]))
+        {
             return 0;
+        }
     }
     return 1;
+}
+
+static void free_workspace(FitWorkspace* workspace)
+{
+    free(workspace->values);
+    free(workspace->trial_values);
+    free(workspace->positive_values);
+    free(workspace->negative_values);
+    free(workspace->jacobian);
+    free(workspace->trial_parameters);
+}
+
+static int allocate_workspace(size_t count,
+                              size_t parameter_count,
+                              FitWorkspace* workspace,
+                              char* error,
+                              size_t error_size)
+{
+    if (count > (size_t)-1 / parameter_count ||
+        count * parameter_count > (size_t)-1 / sizeof(double))
+    {
+        set_error(error, error_size, "Input is too large to fit.");
+        return 0;
+    }
+
+    workspace->values = malloc(count * sizeof(*workspace->values));
+    workspace->trial_values = malloc(count * sizeof(*workspace->trial_values));
+    workspace->positive_values =
+        malloc(count * sizeof(*workspace->positive_values));
+    workspace->negative_values =
+        malloc(count * sizeof(*workspace->negative_values));
+    workspace->jacobian =
+        malloc(count * parameter_count * sizeof(*workspace->jacobian));
+    workspace->trial_parameters =
+        malloc(parameter_count * sizeof(*workspace->trial_parameters));
+    if (!workspace->values || !workspace->trial_values ||
+        !workspace->positive_values || !workspace->negative_values ||
+        !workspace->jacobian || !workspace->trial_parameters)
+    {
+        free_workspace(workspace);
+        set_error(error, error_size, "Out of memory fitting function.");
+        return 0;
+    }
+    return 1;
+}
+
+static int calculate_jacobian(const FunctionFitExpression* expression,
+                              const CosineFitPoint* points,
+                              size_t count,
+                              size_t parameter_count,
+                              double* parameters,
+                              FitWorkspace* workspace,
+                              char* error,
+                              size_t error_size)
+{
+    for (size_t j = 0; j < parameter_count; ++j)
+    {
+        double step =
+            FINITE_DIFFERENCE_STEP * (fabs(parameters[j]) + 1.0);
+        double saved = parameters[j];
+        parameters[j] = saved + step;
+        int positive_valid =
+            evaluate_points(expression, points, count, parameters,
+                            workspace->positive_values, NULL);
+        parameters[j] = saved - step;
+        int negative_valid =
+            evaluate_points(expression, points, count, parameters,
+                            workspace->negative_values, NULL);
+        parameters[j] = saved;
+        if (!positive_valid && !negative_valid)
+        {
+            set_error(error, error_size,
+                      "Could not calculate a parameter derivative; check the function domain or initial values.");
+            return 0;
+        }
+        for (size_t i = 0; i < count; ++i)
+        {
+            double derivative;
+            if (positive_valid && negative_valid)
+            {
+                derivative =
+                    (workspace->positive_values[i] -
+                     workspace->negative_values[i]) /
+                    (CENTRAL_DIFFERENCE_SCALE * step);
+            }
+            else if (positive_valid)
+            {
+                derivative =
+                    (workspace->positive_values[i] - workspace->values[i]) /
+                    step;
+            }
+            else
+            {
+                derivative =
+                    (workspace->values[i] - workspace->negative_values[i]) /
+                    step;
+            }
+            workspace->jacobian[(i * parameter_count) + j] = derivative;
+        }
+    }
+    return 1;
+}
+
+static double build_normal_equations(
+    const CosineFitPoint* points,
+    size_t count,
+    size_t parameter_count,
+    const FitWorkspace* workspace,
+    double normal[MAX_EXPRESSION_PARAMETERS][MAX_EXPRESSION_PARAMETERS],
+    double gradient[MAX_EXPRESSION_PARAMETERS])
+{
+    for (size_t i = 0; i < count; ++i)
+    {
+        double residual = points[i].y - workspace->values[i];
+        for (size_t j = 0; j < parameter_count; ++j)
+        {
+            double derivative_j =
+                workspace->jacobian[(i * parameter_count) + j];
+            gradient[j] += derivative_j * residual;
+            for (size_t k = 0; k <= j; ++k)
+            {
+                normal[j][k] +=
+                    derivative_j * workspace->jacobian[(i * parameter_count) + k];
+            }
+        }
+    }
+    double max_gradient = 0.0;
+    for (size_t j = 0; j < parameter_count; ++j)
+    {
+        if (fabs(gradient[j]) > max_gradient)
+        {
+            max_gradient = fabs(gradient[j]);
+        }
+        for (size_t k = 0; k < j; ++k)
+        {
+            normal[k][j] = normal[j][k];
+        }
+    }
+    return max_gradient;
+}
+
+static void try_damped_step(
+    const FunctionFitExpression* expression,
+    const CosineFitPoint* points,
+    size_t count,
+    size_t parameter_count,
+    double* parameters,
+    FitWorkspace* workspace,
+    double normal[MAX_EXPRESSION_PARAMETERS][MAX_EXPRESSION_PARAMETERS],
+    const double gradient[MAX_EXPRESSION_PARAMETERS],
+    double* lambda,
+    double* sum_squared_error,
+    int* accepted,
+    int* converged)
+{
+    *accepted = 0;
+    *converged = 0;
+    for (int attempt = 0; attempt < MAX_DAMPING_ATTEMPTS; ++attempt)
+    {
+        double system[MAX_EXPRESSION_PARAMETERS]
+                     [MAX_EXPRESSION_PARAMETERS + 1] = {{0}};
+        double delta[MAX_EXPRESSION_PARAMETERS] = {0};
+        for (size_t j = 0; j < parameter_count; ++j)
+        {
+            for (size_t k = 0; k < parameter_count; ++k)
+            {
+                system[j][k] = normal[j][k];
+            }
+            system[j][j] += *lambda * (normal[j][j] + MIN_DAMPING);
+            system[j][parameter_count] = gradient[j];
+        }
+        if (!solve_system(system, parameter_count, delta))
+        {
+            *lambda *= DAMPING_GROWTH;
+            continue;
+        }
+
+        double max_delta = 0.0;
+        double max_parameter = 0.0;
+        for (size_t j = 0; j < parameter_count; ++j)
+        {
+            workspace->trial_parameters[j] = parameters[j] + delta[j];
+            if (fabs(delta[j]) > max_delta)
+            {
+                max_delta = fabs(delta[j]);
+            }
+            if (fabs(parameters[j]) > max_parameter)
+            {
+                max_parameter = fabs(parameters[j]);
+            }
+        }
+
+        double trial_error;
+        if (evaluate_points(expression, points, count,
+                            workspace->trial_parameters,
+                            workspace->trial_values, &trial_error) &&
+            trial_error < *sum_squared_error)
+        {
+            double improvement = *sum_squared_error - trial_error;
+            *sum_squared_error = trial_error;
+            memcpy(parameters, workspace->trial_parameters,
+                   parameter_count * sizeof(*parameters));
+            memcpy(workspace->values, workspace->trial_values,
+                   count * sizeof(*workspace->values));
+            *lambda = fmax(*lambda / DAMPING_SHRINK, MIN_DAMPING);
+            *accepted = 1;
+            if (improvement <= IMPROVEMENT_TOLERANCE *
+                                   (1.0 + *sum_squared_error) ||
+                max_delta <= PARAMETER_STEP_TOLERANCE *
+                                 (1.0 + max_parameter))
+            {
+                *converged = 1;
+            }
+            return;
+        }
+        *lambda *= DAMPING_GROWTH;
+    }
 }
 
 int function_fit_run(FunctionFitExpression* expression,
@@ -639,171 +1011,69 @@ int function_fit_run(FunctionFitExpression* expression,
                      size_t error_size)
 {
     const size_t parameter_count = expression->parameter_count;
-    if (count <= parameter_count)
+    if (parameter_count == 0 || count <= parameter_count)
     {
         set_error(error, error_size,
                   "Provide more data points than fitted parameters.");
         return 0;
     }
-    if (count > (size_t)-1 / parameter_count ||
-        count * parameter_count > (size_t)-1 / sizeof(double))
-    {
-        set_error(error, error_size, "Input is too large to fit.");
-        return 0;
-    }
 
-    double* values = malloc(count * sizeof(*values));
-    double* trial_values = malloc(count * sizeof(*trial_values));
-    double* positive_values = malloc(count * sizeof(*positive_values));
-    double* negative_values = malloc(count * sizeof(*negative_values));
-    double* jacobian = malloc(count * parameter_count * sizeof(*jacobian));
-    double* trial_parameters = malloc(parameter_count * sizeof(*trial_parameters));
-    if (!values || !trial_values || !positive_values || !negative_values ||
-        !jacobian || !trial_parameters)
+    FitWorkspace workspace = {0};
+    if (!allocate_workspace(count, parameter_count, &workspace, error,
+                            error_size))
     {
-        free(values);
-        free(trial_values);
-        free(positive_values);
-        free(negative_values);
-        free(jacobian);
-        free(trial_parameters);
-        set_error(error, error_size, "Out of memory fitting function.");
         return 0;
     }
 
     double parameters[MAX_EXPRESSION_PARAMETERS];
     for (size_t j = 0; j < parameter_count; ++j)
+    {
         parameters[j] = expression->parameters[j].value;
+    }
     double sum_squared_error;
-    if (!evaluate_points(expression, points, count, parameters, values,
-                         &sum_squared_error))
+    if (!evaluate_points(expression, points, count, parameters,
+                         workspace.values, &sum_squared_error))
     {
         set_error(error, error_size,
                   "Initial parameter values produce an invalid function value.");
         goto failure;
     }
 
-    double lambda = 1e-3;
+    double lambda = INITIAL_DAMPING;
     int converged = 0;
     *iterations = 0;
     for (size_t iteration = 0; iteration < MAX_FIT_ITERATIONS; ++iteration)
     {
         *iterations = iteration + 1;
         double normal[MAX_EXPRESSION_PARAMETERS]
-                     [MAX_EXPRESSION_PARAMETERS + 1] = {{0}};
+                     [MAX_EXPRESSION_PARAMETERS] = {{0}};
         double gradient[MAX_EXPRESSION_PARAMETERS] = {0};
 
-        for (size_t j = 0; j < parameter_count; ++j)
+        if (!calculate_jacobian(expression, points, count, parameter_count,
+                                parameters, &workspace, error, error_size))
         {
-            double step = 1e-5 * (fabs(parameters[j]) + 1.0);
-            double saved = parameters[j];
-            parameters[j] = saved + step;
-            int positive_valid =
-                evaluate_points(expression, points, count, parameters,
-                                positive_values, NULL);
-            parameters[j] = saved - step;
-            int negative_valid =
-                evaluate_points(expression, points, count, parameters,
-                                negative_values, NULL);
-            parameters[j] = saved;
-            if (!positive_valid && !negative_valid)
-            {
-                set_error(error, error_size,
-                          "Could not calculate a parameter derivative; check the function domain or initial values.");
-                goto failure;
-            }
-            for (size_t i = 0; i < count; ++i)
-            {
-                double derivative;
-                if (positive_valid && negative_valid)
-                    derivative =
-                        (positive_values[i] - negative_values[i]) / (2.0 * step);
-                else if (positive_valid)
-                    derivative = (positive_values[i] - values[i]) / step;
-                else
-                    derivative = (values[i] - negative_values[i]) / step;
-                jacobian[i * parameter_count + j] = derivative;
-            }
+            goto failure;
         }
-
-        for (size_t i = 0; i < count; ++i)
-        {
-            double residual = points[i].y - values[i];
-            for (size_t j = 0; j < parameter_count; ++j)
-            {
-                double derivative_j = jacobian[i * parameter_count + j];
-                gradient[j] += derivative_j * residual;
-                for (size_t k = 0; k <= j; ++k)
-                {
-                    normal[j][k] +=
-                        derivative_j * jacobian[i * parameter_count + k];
-                }
-            }
-        }
-        double max_gradient = 0.0;
-        for (size_t j = 0; j < parameter_count; ++j)
-        {
-            if (fabs(gradient[j]) > max_gradient)
-                max_gradient = fabs(gradient[j]);
-            for (size_t k = 0; k < j; ++k)
-                normal[k][j] = normal[j][k];
-        }
-        if (max_gradient <= 1e-10 * (1.0 + sum_squared_error))
+        double max_gradient = build_normal_equations(
+            points, count, parameter_count, &workspace, normal, gradient);
+        if (max_gradient <=
+            GRADIENT_TOLERANCE * (1.0 + sum_squared_error))
         {
             converged = 1;
             break;
         }
 
-        int accepted = 0;
-        for (int attempt = 0; attempt < 24; ++attempt)
-        {
-            double system[MAX_EXPRESSION_PARAMETERS]
-                         [MAX_EXPRESSION_PARAMETERS + 1] = {{0}};
-            double delta[MAX_EXPRESSION_PARAMETERS] = {0};
-            for (size_t j = 0; j < parameter_count; ++j)
-            {
-                for (size_t k = 0; k < parameter_count; ++k)
-                    system[j][k] = normal[j][k];
-                system[j][j] += lambda * (normal[j][j] + 1e-12);
-                system[j][parameter_count] = gradient[j];
-            }
-            if (!solve_system(system, parameter_count, delta))
-            {
-                lambda *= 10.0;
-                continue;
-            }
-            double max_delta = 0.0;
-            double max_parameter = 0.0;
-            for (size_t j = 0; j < parameter_count; ++j)
-            {
-                trial_parameters[j] = parameters[j] + delta[j];
-                if (fabs(delta[j]) > max_delta)
-                    max_delta = fabs(delta[j]);
-                if (fabs(parameters[j]) > max_parameter)
-                    max_parameter = fabs(parameters[j]);
-            }
-            double trial_error;
-            if (evaluate_points(expression, points, count, trial_parameters,
-                                trial_values, &trial_error) &&
-                trial_error < sum_squared_error)
-            {
-                double improvement = sum_squared_error - trial_error;
-                sum_squared_error = trial_error;
-                memcpy(parameters, trial_parameters,
-                       parameter_count * sizeof(*parameters));
-                memcpy(values, trial_values, count * sizeof(*values));
-                lambda = fmax(lambda / 3.0, 1e-12);
-                accepted = 1;
-                if (improvement <= 1e-12 * (1.0 + sum_squared_error) ||
-                    max_delta <= 1e-8 * (1.0 + max_parameter))
-                    converged = 1;
-                break;
-            }
-            lambda *= 10.0;
-        }
+        int accepted;
+        int step_converged;
+        try_damped_step(expression, points, count, parameter_count, parameters,
+                        &workspace, normal, gradient, &lambda,
+                        &sum_squared_error, &accepted, &step_converged);
+        converged = step_converged;
         if (converged)
+        {
             break;
-        if (!accepted && lambda > 1e12)
+        }
+        if (!accepted && lambda > MAX_DAMPING)
         {
             set_error(error, error_size,
                       "Fit stalled; try different initial parameter values.");
@@ -818,22 +1088,14 @@ int function_fit_run(FunctionFitExpression* expression,
     }
 
     for (size_t j = 0; j < parameter_count; ++j)
+    {
         expression->parameters[j].value = parameters[j];
+    }
     *mse = sum_squared_error / (double)count;
-    free(values);
-    free(trial_values);
-    free(positive_values);
-    free(negative_values);
-    free(jacobian);
-    free(trial_parameters);
+    free_workspace(&workspace);
     return 1;
 
 failure:
-    free(values);
-    free(trial_values);
-    free(positive_values);
-    free(negative_values);
-    free(jacobian);
-    free(trial_parameters);
+    free_workspace(&workspace);
     return 0;
 }

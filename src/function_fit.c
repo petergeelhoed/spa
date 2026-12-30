@@ -11,6 +11,16 @@
 
 #define INITIAL_VALUES_SIZE 2048
 #define ERROR_SIZE 256
+#define FUNCTION_OPTION_PREFIX "--func="
+#define INITIAL_OPTION_PREFIX "--initial="
+#define FUNCTION_OPTION_LENGTH (sizeof(FUNCTION_OPTION_PREFIX) - 1U)
+#define INITIAL_OPTION_LENGTH (sizeof(INITIAL_OPTION_PREFIX) - 1U)
+
+typedef struct
+{
+    const char* function_text;
+    const char* initial_text;
+} CommandLineOptions;
 
 /** @file
  * @brief Command-line nonlinear least-squares fitting for user expressions.
@@ -54,7 +64,9 @@ static int apply_initial_values(FunctionFitExpression* expression,
     {
         char* next = strchr(token, ',');
         if (next)
+        {
             *next = '\0';
+        }
         char* separator = strchr(token, '=');
         if (!separator || separator == token || separator[1] == '\0')
         {
@@ -72,9 +84,13 @@ static int apply_initial_values(FunctionFitExpression* expression,
         }
         if (!function_fit_set_initial(expression, token, value, error,
                                       ERROR_SIZE))
+        {
             return 0;
+        }
         if (!next)
+        {
             break;
+        }
         token = next + 1;
         if (*token == '\0')
         {
@@ -86,94 +102,71 @@ static int apply_initial_values(FunctionFitExpression* expression,
     return 1;
 }
 
-/**
- * @brief Parses an expression and fits its inferred parameters to input data.
- * @param argc Number of command-line arguments.
- * @param argv Command-line argument strings.
- * @return EXIT_SUCCESS on a completed fit or help display; EXIT_FAILURE for
- *         invalid arguments, input, or a fit that cannot converge.
- */
-int main(int argc, char** argv)
+static int parse_command_line(int argc,
+                              char** argv,
+                              CommandLineOptions* options)
 {
-    (void)setlocale(LC_NUMERIC, "C");
-
-    if (argc == 2 && (strcmp(argv[1], "-h") == 0 ||
-                      strcmp(argv[1], "--help") == 0))
-    {
-        print_usage(argv[0]);
-        return EXIT_SUCCESS;
-    }
-
-    const char* function_text = NULL;
-    const char* initial_text = NULL;
+    options->function_text = NULL;
+    options->initial_text = NULL;
     for (int i = 1; i < argc; ++i)
     {
-        if (strncmp(argv[i], "--func=", 7) == 0 && argv[i][7] != '\0')
+        if (strncmp(argv[i], FUNCTION_OPTION_PREFIX,
+                    FUNCTION_OPTION_LENGTH) == 0 &&
+            argv[i][FUNCTION_OPTION_LENGTH] != '\0')
         {
-            if (function_text)
+            if (options->function_text)
             {
                 (void)fprintf(stderr, "--func may only be specified once.\n");
-                return EXIT_FAILURE;
+                return 0;
             }
-            function_text = argv[i] + 7;
+            options->function_text = argv[i] + FUNCTION_OPTION_LENGTH;
         }
-        else if (strncmp(argv[i], "--initial=", 10) == 0 &&
-                 argv[i][10] != '\0')
+        else if (strncmp(argv[i], INITIAL_OPTION_PREFIX,
+                         INITIAL_OPTION_LENGTH) == 0 &&
+                 argv[i][INITIAL_OPTION_LENGTH] != '\0')
         {
-            if (initial_text)
+            if (options->initial_text)
             {
                 (void)fprintf(stderr, "--initial may only be specified once.\n");
-                return EXIT_FAILURE;
+                return 0;
             }
-            initial_text = argv[i] + 10;
+            options->initial_text = argv[i] + INITIAL_OPTION_LENGTH;
         }
         else
         {
             print_usage(argv[0]);
-            return EXIT_FAILURE;
+            return 0;
         }
     }
-    if (!function_text)
+    if (!options->function_text)
     {
         print_usage(argv[0]);
-        return EXIT_FAILURE;
+        return 0;
     }
+    return 1;
+}
 
-    char error[ERROR_SIZE] = {0};
-    FunctionFitExpression* expression =
-        function_fit_parse(function_text, error, sizeof(error));
-    if (!expression)
-    {
-        (void)fprintf(stderr, "Invalid function: %s\n", error);
-        return EXIT_FAILURE;
-    }
-    if (initial_text &&
-        !apply_initial_values(expression, initial_text, error))
-    {
-        (void)fprintf(stderr, "Invalid initial values: %s\n", error);
-        function_fit_free(expression);
-        return EXIT_FAILURE;
-    }
-
+static int fit_and_report(FunctionFitExpression* expression,
+                          const char* function_text,
+                          char* error)
+{
     CosineFitPoint* points = NULL;
     size_t count = 0;
     if (!fit_read_points(&points, &count,
                          function_fit_parameter_count(expression) + 1))
     {
         free(points);
-        function_fit_free(expression);
-        return EXIT_FAILURE;
+        return 0;
     }
 
     double mse;
     size_t iterations;
     if (!function_fit_run(expression, points, count, &mse, &iterations,
-                          error, sizeof(error)))
+                          error, ERROR_SIZE))
     {
         (void)fprintf(stderr, "Could not fit function: %s\n", error);
         free(points);
-        function_fit_free(expression);
-        return EXIT_FAILURE;
+        return 0;
     }
 
     (void)fprintf(stderr, "function: %s\n", function_text);
@@ -205,6 +198,51 @@ int main(int argc, char** argv)
     }
 
     free(points);
+    return succeeded;
+}
+
+/**
+ * @brief Parses an expression and fits its inferred parameters to input data.
+ * @param argc Number of command-line arguments.
+ * @param argv Command-line argument strings.
+ * @return EXIT_SUCCESS on a completed fit or help display; EXIT_FAILURE for
+ *         invalid arguments, input, or a fit that cannot converge.
+ */
+int main(int argc, char** argv)
+{
+    (void)setlocale(LC_NUMERIC, "C");
+
+    if (argc == 2 && (strcmp(argv[1], "-h") == 0 ||
+                      strcmp(argv[1], "--help") == 0))
+    {
+        print_usage(argv[0]);
+        return EXIT_SUCCESS;
+    }
+
+    CommandLineOptions options;
+    if (!parse_command_line(argc, argv, &options))
+    {
+        return EXIT_FAILURE;
+    }
+
+    char error[ERROR_SIZE] = {0};
+    FunctionFitExpression* expression =
+        function_fit_parse(options.function_text, error, sizeof(error));
+    if (!expression)
+    {
+        (void)fprintf(stderr, "Invalid function: %s\n", error);
+        return EXIT_FAILURE;
+    }
+    if (options.initial_text &&
+        !apply_initial_values(expression, options.initial_text, error))
+    {
+        (void)fprintf(stderr, "Invalid initial values: %s\n", error);
+        function_fit_free(expression);
+        return EXIT_FAILURE;
+    }
+
+    int succeeded =
+        fit_and_report(expression, options.function_text, error);
     function_fit_free(expression);
     return succeeded ? EXIT_SUCCESS : EXIT_FAILURE;
 }

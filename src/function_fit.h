@@ -29,7 +29,7 @@ int function_fit_run(FunctionFitExpression* expression,
                      char* error,
                      size_t error_size);
 int function_fit_evaluate(const FunctionFitExpression* expression,
-                          double x,
+                          double independent_variable,
                           double* result);
 
 #endif
