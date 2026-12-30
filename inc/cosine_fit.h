@@ -75,15 +75,6 @@ int cosine_fit_search_period(const CosineFitPoint* points,
                              size_t count,
                              double* result);
 
-/**
- * @brief Reads finite x/y pairs from standard input.
- * @param points Receives a dynamically allocated point array.
- * @param count Receives the number of points read.
- * @return Nonzero on success; zero for malformed, insufficient, or
- *         unallocatable input. The caller owns and must free the array.
- */
-int cosine_fit_read_points(CosineFitPoint** points, size_t* count);
-
 #ifdef __cplusplus
 }
 #endif

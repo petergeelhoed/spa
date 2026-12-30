@@ -1,4 +1,4 @@
-#include "cosine_fit.h"
+#include "cosine_fit_io.h"
 #include "parseutil.h"
 
 #include <math.h>
@@ -11,7 +11,7 @@
 #define COSINE_FIT_TOKEN_SIZE 256
 
 /** @file
- * @brief Input parsing and dynamic storage for cosine-fit sample points.
+ * @brief Private stdin parsing and dynamic storage for cosine-fit samples.
  */
 
 /**

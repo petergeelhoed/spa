@@ -98,13 +98,12 @@ target_link_libraries(myazi PUBLIC m)
 
 add_library(cosinefit
     src/cosine_fit_math.c
-    src/cosine_fit_io.c
 )
 target_include_directories(cosinefit
     PUBLIC
         ${CMAKE_SOURCE_DIR}/inc
 )
-target_link_libraries(cosinefit PRIVATE myparse m)
+target_link_libraries(cosinefit PRIVATE m)
 
 # Define GNU extensions for glibc (e.g., tm_gmtoff)
 target_compile_definitions(myazi PRIVATE _GNU_SOURCE)
@@ -123,6 +122,7 @@ add_executable(noon
 
 add_executable(cosine_fit
     src/cosine_fit.c
+    src/cosine_fit_io.c
 )
 
 # Define GNU extensions for the executable as well

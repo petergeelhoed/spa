@@ -1,5 +1,6 @@
 #include "cosine_fit.h"
 #include "cosine_fit_internal.h"
+#include "cosine_fit_io.h"
 #include "parseutil.h"
 
 #include <math.h>

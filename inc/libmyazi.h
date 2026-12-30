@@ -64,15 +64,6 @@ struct azizen
 };
 
 /**
- * @brief Calculates the Euclidean length of a three-dimensional vector.
- * @param vec_x X component.
- * @param vec_y Y component.
- * @param vec_z Z component.
- * @return The vector length.
- */
-
-
-/**
  * @brief Normalizes a three-dimensional vector in place.
  * @param vec_x Pointer to its X component.
  * @param vec_y Pointer to its Y component.

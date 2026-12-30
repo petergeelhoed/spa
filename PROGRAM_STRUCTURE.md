@@ -25,7 +25,8 @@ spa/
 │   ├── parseutil.c         # Integer and double parsing
 │   ├── parseutil.h         # Private numeric parsing header
 │   ├── cosine_fit_math.c   # Least-squares fitting, sorting, and period search
-│   ├── cosine_fit_io.c     # Input parsing and point storage
+│   ├── cosine_fit_io.c     # CLI input parsing and point storage
+│   ├── cosine_fit_io.h     # Private cosine-fit input declarations
 │   ├── cosine_fit_internal.h # Private sorting and iteration helpers
 │   ├── cosine_fit.c        # cosine_fit CLI orchestration and reporting
 │   ├── azi.c               # azi executable
@@ -62,7 +63,6 @@ myparse (private static library)
 
 cosinefit (shared/static library)
 ├── src/cosine_fit_math.c
-├── src/cosine_fit_io.c
 └── inc/cosine_fit.h
         ├── used by cosine_fit executable
         └── usable by other fitting programs
@@ -71,7 +71,7 @@ executables
 ├── azi         src/azi.c         + libmyazi + myparse + libm
 ├── sun         src/sun.c         + libmyazi + myparse + libm
 ├── noon        src/noon.c        + libmyazi + myparse + libm
-└── cosine_fit  src/cosine_fit.c  + cosinefit + myparse + libm
+└── cosine_fit  src/cosine_fit.c + src/cosine_fit_io.c + cosinefit + myparse + libm
 ```
 
 The public include directory is `inc/`. Shared-library behavior is controlled
