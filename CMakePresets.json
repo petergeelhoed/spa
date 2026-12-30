@@ -51,6 +51,13 @@
       "displayName": "Build Release (all)",
       "inherits": "base-build",
       "configurePreset": "release"
+    },
+    {
+      "name": "clang-tidy",
+      "displayName": "Run clang-tidy",
+      "inherits": "base-build",
+      "configurePreset": "debug",
+      "targets": ["clang-tidy"]
     }
   ],
 
@@ -98,6 +105,14 @@
         { "type": "configure", "name": "release" },
         { "type": "build",     "name": "release" },
         { "type": "test",      "name": "release_ctest" }
+      ]
+    },
+    {
+      "name": "clang-tidy",
+      "displayName": "Configure and run clang-tidy",
+      "steps": [
+        { "type": "configure", "name": "debug" },
+        { "type": "build",     "name": "clang-tidy" }
       ]
     }
   ]
