@@ -56,6 +56,15 @@ set_tests_properties(function_fit_minimum_points PROPERTIES
   PASS_REGULAR_EXPRESSION "a = 1\\.99"
 )
 
+add_test(
+  NAME function_fit_cosine_local_minimum
+  COMMAND /bin/sh -c
+          "seq 1 40 | awk '{print $1,12+14*cos(2*3.1415*$1/5)}' | \"$<TARGET_FILE:function_fit>\" --func='a+c*cos(pi*2*x/f)' --initial=f=6 > /dev/null"
+)
+set_tests_properties(function_fit_cosine_local_minimum PROPERTIES
+  PASS_REGULAR_EXPRESSION "f = 5\\.477"
+)
+
 # 2) Single test: run noon and compare outputs (no newlines in -c string)
 add_test(
   NAME testnoon
