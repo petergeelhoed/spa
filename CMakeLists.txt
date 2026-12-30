@@ -20,6 +20,61 @@ add_compile_options(
   -fno-unsafe-math-optimizations
 )
 
+# C warnings shared by GCC and Clang.
+if (CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    add_compile_options(
+        -Wall
+        -Wextra
+        -Wpedantic
+        -Wshadow
+        -Wpointer-arith
+        -Wcast-qual
+        -Wcast-align
+        -Wmissing-prototypes
+        -Wstrict-prototypes
+        -Wconversion
+        -Wsign-conversion
+        -Wformat=2
+        -Wundef
+        -Wwrite-strings
+        -Wswitch-enum
+        -Wswitch-default
+        -Wimplicit-fallthrough
+        -Wmissing-field-initializers
+        -Wnull-dereference
+        -Wdouble-promotion
+        -Wold-style-definition
+        -Wmissing-declarations
+        -Wredundant-decls
+        -Wbad-function-cast
+        -Wnested-externs
+        -Wformat-security
+        -Wsign-compare
+        -Warray-bounds
+        -Wvla
+        -Wfloat-equal
+    )
+endif()
+
+# Additional warnings supported specifically by GCC.
+if (CMAKE_C_COMPILER_ID STREQUAL "GNU")
+    add_compile_options(
+        -Wrestrict
+        -Wstringop-overflow=4
+        -Wstringop-truncation
+        -Wformat-overflow=2
+        -Wformat-truncation=2
+        -Wshift-overflow=2
+        -Wvla-larger-than=8192
+        -Walloca-larger-than=1024
+        -Wstrict-overflow=3
+        -Warray-bounds=2
+        -Wlogical-op
+        -Wduplicated-cond
+        -Wduplicated-branches
+    )
+endif()
+
 # ---------- Library: myazi ----------
 add_library(myparse
     src/parseutil.c
