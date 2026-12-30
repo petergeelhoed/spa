@@ -2,6 +2,8 @@
 cmake_minimum_required(VERSION 3.10)
 project(azi_project C)
 
+include(GNUInstallDirs)
+
 # Use C11
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -133,11 +135,16 @@ target_link_libraries(noon PRIVATE myazi myparse m)
 target_link_libraries(sun PRIVATE myazi myparse m)
 target_link_libraries(cosine_fit PRIVATE cosinefit myparse m)
 
-# Library & executable
+# Libraries and executables
 install(TARGETS myazi myparse cosinefit azi noon cosine_fit
-        RUNTIME DESTINATION bin
-        LIBRARY DESTINATION lib
-        ARCHIVE DESTINATION lib)
+        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+        LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+
+# Public C headers
+install(DIRECTORY inc/
+        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+        FILES_MATCHING PATTERN "*.h")
 
 # ---------- Optional: output directories ----------
 # set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
