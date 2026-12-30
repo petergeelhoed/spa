@@ -90,10 +90,11 @@ add_library(myazi
     src/libmyazi.c
 )
 
- target_include_directories(myazi
-     PUBLIC
-         ${CMAKE_SOURCE_DIR}/inc
- )
+target_include_directories(myazi
+    PUBLIC
+        ${CMAKE_SOURCE_DIR}/inc
+)
+target_link_libraries(myazi PUBLIC m)
 
 add_library(cosinefit
     src/cosine_fit_math.c
@@ -103,7 +104,7 @@ target_include_directories(cosinefit
     PUBLIC
         ${CMAKE_SOURCE_DIR}/inc
 )
-target_link_libraries(cosinefit PUBLIC myparse m)
+target_link_libraries(cosinefit PRIVATE myparse m)
 
 # Define GNU extensions for glibc (e.g., tm_gmtoff)
 target_compile_definitions(myazi PRIVATE _GNU_SOURCE)
@@ -130,9 +131,9 @@ target_compile_definitions(noon PRIVATE _GNU_SOURCE)
 target_compile_definitions(sun PRIVATE _GNU_SOURCE)
 
 # Link against libmyazi and libm (math)
-target_link_libraries(azi PRIVATE myazi myparse m)
-target_link_libraries(noon PRIVATE myazi myparse m)
-target_link_libraries(sun PRIVATE myazi myparse m)
+target_link_libraries(azi PRIVATE myazi myparse)
+target_link_libraries(noon PRIVATE myazi myparse)
+target_link_libraries(sun PRIVATE myazi myparse)
 target_link_libraries(cosine_fit PRIVATE cosinefit myparse m)
 
 # Libraries and executables
