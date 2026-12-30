@@ -79,12 +79,12 @@ if (CMAKE_C_COMPILER_ID STREQUAL "GNU")
 endif()
 
 # ---------- Library: myazi ----------
-add_library(myparse
+add_library(myparse STATIC
     src/parseutil.c
 )
- target_include_directories(myparse
-     PUBLIC
-         ${CMAKE_SOURCE_DIR}/inc
+target_include_directories(myparse
+    PRIVATE
+        ${CMAKE_SOURCE_DIR}/src
  )
 add_library(myazi
     src/libmyazi.c
@@ -136,7 +136,7 @@ target_link_libraries(sun PRIVATE myazi myparse m)
 target_link_libraries(cosine_fit PRIVATE cosinefit myparse m)
 
 # Libraries and executables
-install(TARGETS myazi myparse cosinefit azi noon cosine_fit
+install(TARGETS myazi cosinefit azi noon cosine_fit
         RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
