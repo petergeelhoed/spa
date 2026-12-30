@@ -111,9 +111,11 @@ target_compile_definitions(myazi PRIVATE _GNU_SOURCE)
 # ---------- Executable: azi ----------
 add_executable(azi
     src/azi.c
+    src/solar_cli.c
 )
 add_executable(sun
     src/sun.c
+    src/solar_cli.c
 )
 
 add_executable(noon

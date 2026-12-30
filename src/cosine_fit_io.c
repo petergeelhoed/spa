@@ -1,3 +1,4 @@
+#include "cosine_fit.h"
 #include "cosine_fit_io.h"
 #include "parseutil.h"
 

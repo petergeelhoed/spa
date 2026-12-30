@@ -24,6 +24,8 @@ spa/
 │   ├── libmyazi.c          # Solar-position calculations
 │   ├── parseutil.c         # Integer and double parsing
 │   ├── parseutil.h         # Private numeric parsing header
+│   ├── solar_cli.c         # Shared solar CLI option handling
+│   ├── solar_cli.h         # Private solar CLI declarations
 │   ├── cosine_fit_math.c   # Least-squares fitting, sorting, and period search
 │   ├── cosine_fit_io.c     # CLI input parsing and point storage
 │   ├── cosine_fit_io.h     # Private cosine-fit input declarations
@@ -68,8 +70,8 @@ cosinefit (shared/static library)
         └── usable by other fitting programs
 
 executables
-├── azi         src/azi.c         + libmyazi + myparse + libm
-├── sun         src/sun.c         + libmyazi + myparse + libm
+├── azi         src/azi.c + src/solar_cli.c + libmyazi + myparse + libm
+├── sun         src/sun.c + src/solar_cli.c + libmyazi + myparse + libm
 ├── noon        src/noon.c        + libmyazi + myparse + libm
 └── cosine_fit  src/cosine_fit.c + src/cosine_fit_io.c + cosinefit + myparse + libm
 ```

@@ -1,11 +1,10 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <time.h>
-#include <unistd.h> // IWYU pragma: keep
 
 #include "libmyazi.h"
 #include "parseutil.h"
+#include "solar_cli.h"
 
 /** @file
  * @brief Command-line tool for solar zenith and azimuth.
@@ -33,59 +32,22 @@ static void print_usage(void)
  */
 int main(int argc, char** argv)
 {
-
-    time_t now = time(NULL);
-    struct tm localNow = {0};
-    if (localtime_r(&now, &localNow) == NULL)
+    double lng;
+    double lat;
+    int gmtoff;
+    if (solar_cli_parse_options(argc, argv, &lng, &lat, &gmtoff, print_usage) !=
+        EXIT_SUCCESS)
     {
         return EXIT_FAILURE;
     }
-    int gmtoff = (int)localNow.tm_gmtoff;
-
-    double lng = mylng;
-    double lat = mylat;
 
     double epoch = 0.0;
-    int optChar;
-    while ((optChar = getopt(argc, argv, "n:e:t:h")) != -1)
-    {
-        switch (optChar)
-        {
-        case 'e':
-            if (parse_double(optarg, &lng))
-            {
-                exit(EXIT_FAILURE);
-            }
-            break;
-        case 't':
-            if (parse_int10(optarg, &gmtoff))
-            {
-                exit(EXIT_FAILURE);
-            }
-            break;
-        case 'n':
-            if (parse_double(optarg, &lat))
-            {
-                exit(EXIT_FAILURE);
-            }
-            break;
-        case 'h':
-        default:
-            print_usage();
-        }
-    }
-
     char line[BUF_SIZE];
 
     while (fgets(line, sizeof line, stdin) != NULL)
     {
-        // Trim leading whitespace
         char* parseChar = line;
-        while (*parseChar && (*parseChar == ' ' || *parseChar == '\t' || *parseChar == '\r' ||
-                              *parseChar == '\n'))
-        {
-            parseChar++;
-        }
+        skip_white(&parseChar);
         if (*parseChar == '\0')
         {
             continue;
