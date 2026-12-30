@@ -10,7 +10,11 @@
 
 void print_usage()
 {
-    printf("usage: date +%%s | azid\n\n-n <lat>\n-e <long>\n-t <gmtoffset "
+    printf("Calculates the position of the sun, given an epoch time.\n");
+    printf("The default location is the my house.\n");
+    printf("The last column is the cosine of the angle between the\
+        sun and the garage solarpanels.\n");
+    printf("\nusage: date +%%s | azid\n\n-n <lat>\n-e <long>\n-t <gmtoffset "
            "seconds>\n");
     exit(EXIT_SUCCESS);
 }

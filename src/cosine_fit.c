@@ -9,7 +9,15 @@
 
 static void print_usage(const char* program)
 {
-    (void)fprintf(stderr, "Usage: %s [-p period] < data.txt\n", program);
+    (void)fprintf(
+        stderr,
+        "Usage: %s [-p period] < data.txt\n"
+        "Fit a cosine model to x y pairs from stdin and print residual x y pairs.\n"
+        "Fitted function: y = offset + amplitude * cos(2*pi*(x - x_origin)/period + phase)\n"
+        "stdout: x and residual y values in the original input order.\n"
+        "stderr: fitted origin, offset, amplitude, period, phase, RMSE, and iteration count.\n"
+        "By default the period is fitted automatically; use -p to fix it.\n",
+        program);
 }
 
 static int parse_period(int argc, char** argv, double* period)
@@ -97,11 +105,6 @@ int main(int argc, char** argv)
     if (argc == 2 && strcmp(argv[1], "-h") == 0)
     {
         print_usage(argv[0]);
-        (void)fprintf(
-            stderr,
-            "  -p period  Fix the period in x units (default: fit it automatically).\n");
-        (void)fprintf(
-            stderr, "Input: x y pairs. Output: x and residual y values.\n");
         return EXIT_SUCCESS;
     }
     double period;
