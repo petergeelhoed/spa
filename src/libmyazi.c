@@ -9,6 +9,19 @@
  * @brief Implementation of solar-position and local-time calculations.
  */
 
+const double RADPI = 57.29577951308237993927;
+const double D180 = 180.;
+const double SECS_IN_DAY = 86400.;
+const double SECS_IN_MINUTE = 60.;
+const double DEG_HOUR = 15.;
+const double SECS_HOUR = 3600.;
+const double MIN_IN_DAY = 1440.;
+
+const double mylng = 4.687;
+const double mylat = 51.836;
+const double myPanAzi = 210;
+const double myPanZen = 10;
+
 double calculate_length(double vec_x, double vec_y, double vec_z)
 {
     return sqrt((vec_x * vec_x) + (vec_y * vec_y) + (vec_z * vec_z));

@@ -3,19 +3,19 @@
 #include <time.h>
 
 /** @brief Radians per degree, used to convert between API angle units. */
-const double RADPI = 57.29577951308237993927;
+extern const double RADPI;
 /** @brief Number of degrees in a half-turn. */
-const double D180 = 180.;
+extern const double D180;
 /** @brief Number of seconds in one day. */
-const double SECS_IN_DAY = 86400.;
+extern const double SECS_IN_DAY;
 /** @brief Number of seconds in one minute. */
-const double SECS_IN_MINUTE = 60.;
+extern const double SECS_IN_MINUTE;
 /** @brief Number of degrees in one hour of solar longitude. */
-const double DEG_HOUR = 15.;
+extern const double DEG_HOUR;
 /** @brief Number of seconds in one hour. */
-const double SECS_HOUR = 3600.;
+extern const double SECS_HOUR;
 /** @brief Number of minutes in one day. */
-const double MIN_IN_DAY = 1440.;
+extern const double MIN_IN_DAY;
 
 enum
 {
@@ -26,13 +26,13 @@ enum
 };
 
 /** @brief Default longitude in degrees east. */
-const double mylng = 4.687;
+extern const double mylng;
 /** @brief Default latitude in degrees north. */
-const double mylat = 51.836;
+extern const double mylat;
 /** @brief Default panel azimuth in degrees. */
-const double myPanAzi = 210;
+extern const double myPanAzi;
 /** @brief Default panel zenith angle in degrees. */
-const double myPanZen = 10;
+extern const double myPanZen;
 
 /**
  * @brief Inputs and calculated values for a solar-position calculation.
