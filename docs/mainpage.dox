@@ -56,6 +56,12 @@
  * ./build/cosine_fit -p 8 < samples.txt > residuals.txt
  * @endcode
  *
+ * @section dependencies CMake target dependencies
+ * The diagram below is generated from the configured CMake target graph each
+ * time the `doxygen` target runs.
+ *
+ * @dotfile target-dependencies.dot "CMake target dependency graph"
+ *
  * @section build Build, test, install, and documentation
  * Configure and build with `cmake --preset debug`, then run `ctest --test-dir
  * build`. Install the compiled libraries, executables, and public headers

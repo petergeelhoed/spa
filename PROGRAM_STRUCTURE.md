@@ -285,7 +285,8 @@ Generate API documentation with Doxygen:
 cmake --build build --target doxygen
 ```
 
-The generated HTML documentation is written to `build/docs/html/`.
+The target also generates the CMake target dependency graph and embeds it in
+the main page. HTML documentation is written to `build/docs/html/`.
 
 Install the libraries, executables, and public headers:
 

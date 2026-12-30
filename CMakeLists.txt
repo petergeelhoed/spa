@@ -165,12 +165,24 @@ if (DOXYGEN_FOUND)
     set(DOXYGEN_GENERATE_LATEX NO)
     set(DOXYGEN_RECURSIVE YES)
     set(DOXYGEN_EXTRACT_ALL YES)
+    set(DOXYGEN_DOTFILE_DIRS "${CMAKE_BINARY_DIR}/docs")
+
+    add_custom_target(cmake-dependency-graph
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/docs"
+        COMMAND ${CMAKE_COMMAND}
+            "--graphviz=${CMAKE_BINARY_DIR}/docs/target-dependencies.dot"
+            "${CMAKE_BINARY_DIR}"
+        COMMENT "Generating the CMake target dependency graph"
+        VERBATIM
+    )
+
     doxygen_add_docs(doxygen
         ${PROJECT_SOURCE_DIR}/docs/mainpage.dox
         ${PROJECT_SOURCE_DIR}/inc
         ${PROJECT_SOURCE_DIR}/src
         COMMENT "Generating API documentation with Doxygen"
     )
+    add_dependencies(doxygen cmake-dependency-graph)
 else()
     add_custom_target(doxygen
         COMMAND ${CMAKE_COMMAND} -E echo "Doxygen not found"
