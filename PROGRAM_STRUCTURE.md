@@ -103,7 +103,7 @@ The `azizen` structure carries all inputs and outputs for a solar calculation:
 Key functions are:
 
 - `calcazi()`: calculates solar zenith, azimuth, and panel alignment.
-- `normalize_vector()`: normalizes a 3D vector.
+- `normalize_vector()`: a private helper that normalizes vectors for `calcazi()`.
 - `epoch_to_iso8601_local()`: an internal helper declared in
   `src/libmyazi_internal.h` for formatting local ISO 8601 timestamps.
 

@@ -28,7 +28,7 @@ static double calculate_length(double vec_x, double vec_y, double vec_z)
     return sqrt((vec_x * vec_x) + (vec_y * vec_y) + (vec_z * vec_z));
 }
 
-void normalize_vector(double* vec_x, double* vec_y, double* vec_z)
+static void normalize_vector(double* vec_x, double* vec_y, double* vec_z)
 {
     double length = calculate_length(*vec_x, *vec_y, *vec_z);
     *vec_x /= length;

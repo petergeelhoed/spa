@@ -61,14 +61,6 @@ struct azizen
 };
 
 /**
- * @brief Normalizes a three-dimensional vector in place.
- * @param vec_x Pointer to its X component.
- * @param vec_y Pointer to its Y component.
- * @param vec_z Pointer to its Z component.
- */
-void normalize_vector(double* vec_x, double* vec_y, double* vec_z);
-
-/**
  * @brief Calculates solar position and panel alignment.
  *
  * Reads `epoch`, `lng`, `lat`, `panazi`, and `panzen` from @p ret, then writes
