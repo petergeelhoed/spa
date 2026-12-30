@@ -1,0 +1,70 @@
+/**
+ * @mainpage Solar Position and Cosine Fitting Tools
+ *
+ * @section overview Overview
+ * This C11 project provides command-line tools for solar-position calculations
+ * and a reusable library for fitting cosine models to measured data. CMake
+ * builds the executables and libraries, runs the CTest suite, and can generate
+ * this documentation with the `doxygen` target.
+ *
+ * @section solar Solar-position tools
+ * The `azi` and `sun` programs read Unix epoch timestamps from standard input.
+ * Both accept optional latitude (`-n`), longitude (`-e`), and UTC offset in
+ * seconds (`-t`) arguments. `azi` also reports the alignment cosine for the
+ * configured panel. The `noon` program adjusts each supplied timestamp to
+ * estimate local solar noon and prints the resulting timestamp and solar
+ * values.
+ *
+ * The `myazi` library exposes `calcazi()` for calculating solar zenith,
+ * azimuth, seconds of day, and panel alignment. Its input and output fields
+ * are collected in `azizen`.
+ *
+ * @section fitting Cosine fitting
+ * The `cosine_fit` program reads whitespace-separated `x y` pairs and fits
+ *
+ * @f[
+ * y = \mathrm{offset} + \mathrm{amplitude}\,
+ *     \cos\left(2\pi\frac{x-x_{\mathrm{origin}}}{\mathrm{period}}
+ *     + \mathrm{phase}\right).
+ * @f]
+ *
+ * Without `-p`, the period is searched automatically. Supplying `-p period`
+ * fixes it. The program writes `x` and residual values (`observed y` minus
+ * `fitted y`) to standard output in input order; fit parameters and RMSE are
+ * written to standard error. The `cosinefit` library exposes the fitting
+ * functions and point structures in `cosine_fit.h`; stdin parsing belongs to
+ * the command-line executable, not the fitting library.
+ *
+ * @subsection cosine_fit_usage Command-line usage
+ * @code
+ * cosine_fit [-p period] < data.txt > residuals.txt
+ * @endcode
+ *
+ * The input contains at least four whitespace-separated, finite `x y` pairs.
+ * Without an option, the program searches for a period automatically.
+ * `-p period` supplies a positive finite period to keep fixed, and `-h` prints
+ * the help text.
+ *
+ * Standard output contains two columns: each input `x` followed by its
+ * residual (`observed y` minus the fitted value), in the original input order.
+ * Standard error contains the model summary, x origin, offset, amplitude,
+ * period, phase in radians, RMSE, and fit iteration count.
+ *
+ * Example:
+ * @code
+ * ./build/cosine_fit < samples.txt > residuals.txt
+ * ./build/cosine_fit -p 8 < samples.txt > residuals.txt
+ * @endcode
+ *
+ * @section build Build, test, install, and documentation
+ * Configure and build with `cmake --preset debug`, then run `ctest --test-dir
+ * build`. Install the compiled libraries, executables, and public headers
+ * with `cmake --install build`. Generate HTML documentation with
+ * `cmake --build build --target doxygen`; the result is written to
+ * `build/docs/html/index.html`.
+ *
+ * @section layout Source layout
+ * Public library headers are in `inc/`. Implementations and private headers
+ * are in `src/`. Numeric parsing helpers in `src/parseutil.h` are private to
+ * this project and are not part of the installed API.
+ */
