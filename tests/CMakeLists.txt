@@ -35,7 +35,7 @@ add_test(
           "\"$<TARGET_FILE:function_fit>\" --func='a+b*x-sqrt(cI*x)' < \"${CMAKE_CURRENT_BINARY_DIR}/input_function_fit.txt\""
 )
 set_tests_properties(function_fit_expression PROPERTIES
-  PASS_REGULAR_EXPRESSION "cI = 3\\.99"
+  PASS_REGULAR_EXPRESSION "cI = (3\\.99[0-9]*|4(\\.0*)?)\n"
 )
 
 add_test(
@@ -53,7 +53,7 @@ add_test(
           "\"$<TARGET_FILE:function_fit>\" --func='a*x' < \"${CMAKE_CURRENT_BINARY_DIR}/input_function_fit_minimum.txt\""
 )
 set_tests_properties(function_fit_minimum_points PROPERTIES
-  PASS_REGULAR_EXPRESSION "a = 1\\.99"
+  PASS_REGULAR_EXPRESSION "a = (1\\.99[0-9]*|2(\\.0*)?)\n"
 )
 
 add_test(
@@ -76,6 +76,14 @@ add_test(
              $1 == \"d\" && $2 == \"=\" { d = ($3 > 0.29999 && $3 < 0.30001) }
              $1 == \"rmse\" && $2 == \"=\" { rmse = ($3 >= 0 && $3 < 0.1) }
              END { if (!a || !f || !d || !rmse) exit 1 }'"
+)
+
+add_test(
+  NAME function_fit_small_scale
+  COMMAND /bin/sh -c
+          "output=$(seq 1 4 | awk '{print $1,1e-12*$1}' | \"$<TARGET_FILE:function_fit>\" --func='a*x' --initial=a=0 2>&1 > /dev/null) || { printf '%s\\n' \"$output\"; exit 1; }
+           printf '%s\\n' \"$output\"
+           printf '%s\\n' \"$output\" | awk '$1 == \"a\" && $2 == \"=\" { found = ($3 > 0.999999e-12 && $3 < 1.000001e-12) } END { if (!found) exit 1 }'"
 )
 
 # 2) Single test: run noon and compare outputs (no newlines in -c string)

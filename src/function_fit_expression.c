@@ -25,7 +25,9 @@
 #define INITIAL_DAMPING 1e-3
 #define FINITE_DIFFERENCE_STEP 1e-5
 #define CENTRAL_DIFFERENCE_SCALE 2.0
-#define GRADIENT_TOLERANCE 1e-10
+#define NORMALIZED_GRADIENT_TOLERANCE 1e-6
+#define ROUNDING_ERROR_FACTOR 32.0
+#define COORDINATE_DAMPING_THRESHOLD 1.0
 #define MAX_DAMPING_ATTEMPTS 24
 #define MIN_DAMPING 1e-12
 #define MAX_DAMPING 1e12
@@ -1086,9 +1088,8 @@ static int calculate_jacobian(const FunctionFitExpression* expression,
  * @param workspace Current predictions and Jacobian.
  * @param normal Receives the symmetric normal matrix; must start at zero.
  * @param gradient Receives the gradient; must start at zero.
- * @return Largest absolute gradient component.
  */
-static double build_normal_equations(
+static void build_normal_equations(
     const FitPoint* points,
     size_t count,
     size_t parameter_count,
@@ -1111,19 +1112,159 @@ static double build_normal_equations(
             }
         }
     }
-    double max_gradient = 0.0;
     for (size_t j = 0; j < parameter_count; ++j)
     {
-        if (fabs(gradient[j]) > max_gradient)
-        {
-            max_gradient = fabs(gradient[j]);
-        }
         for (size_t k = 0; k < j; ++k)
         {
             normal[k][j] = normal[j][k];
         }
     }
-    return max_gradient;
+}
+
+/**
+ * @brief Measures the largest correlation between a Jacobian column and residual.
+ * @param parameter_count Number of fitted parameters.
+ * @param normal Gauss-Newton normal matrix.
+ * @param gradient Gradient for the current estimates.
+ * @param sum_squared_error Current sum of squared residuals.
+ * @return Largest normalized gradient component, or zero for an exact fit.
+ */
+static double normalized_gradient(
+    size_t parameter_count,
+    double normal[MAX_EXPRESSION_PARAMETERS][MAX_EXPRESSION_PARAMETERS],
+    const double gradient[MAX_EXPRESSION_PARAMETERS],
+    double sum_squared_error)
+{
+    if (fpclassify(sum_squared_error) == FP_ZERO)
+    {
+        return 0.0;
+    }
+
+    double largest = 0.0;
+    double residual_norm = sqrt(sum_squared_error);
+    for (size_t j = 0; j < parameter_count; ++j)
+    {
+        if (!isfinite(normal[j][j]) || !isfinite(gradient[j]))
+        {
+            return INFINITY;
+        }
+        if (normal[j][j] > 0.0)
+        {
+            double component = fabs(gradient[j]) / sqrt(normal[j][j]) /
+                               residual_norm;
+            largest = fmax(largest, component);
+        }
+    }
+    return largest;
+}
+
+/**
+ * @brief Tries individual Gauss-Newton updates when a coupled step stalls.
+ * @param expression Parsed expression.
+ * @param points Input samples.
+ * @param count Number of samples.
+ * @param parameter_count Number of fitted parameters.
+ * @param parameters In/out parameter estimates.
+ * @param workspace Current predictions and trial buffers.
+ * @param normal Gauss-Newton normal matrix.
+ * @param gradient Gradient for the current estimates.
+ * @param sum_squared_error In/out sum of squared residuals.
+ * @return Nonzero if a substantially improving coordinate step was accepted.
+ */
+static int try_coordinate_step(
+    const FunctionFitExpression* expression,
+    const FitPoint* points,
+    size_t count,
+    size_t parameter_count,
+    double* parameters,
+    FitWorkspace* workspace,
+    double normal[MAX_EXPRESSION_PARAMETERS][MAX_EXPRESSION_PARAMETERS],
+    const double gradient[MAX_EXPRESSION_PARAMETERS],
+    double* sum_squared_error)
+{
+    size_t best_parameter = parameter_count;
+    double best_value = 0.0;
+    double best_error = *sum_squared_error;
+    memcpy(workspace->trial_parameters, parameters,
+           parameter_count * sizeof(*parameters));
+
+    for (size_t j = 0; j < parameter_count; ++j)
+    {
+        if (!(normal[j][j] > 0.0) || !isfinite(normal[j][j]) ||
+            !isfinite(gradient[j]))
+        {
+            continue;
+        }
+        double step_limit = 1.0 + fabs(parameters[j]);
+        double delta = fmax(-step_limit,
+                            fmin(step_limit, gradient[j] / normal[j][j]));
+        for (int attempt = 0; attempt < MAX_DAMPING_ATTEMPTS; ++attempt)
+        {
+            workspace->trial_parameters[j] = parameters[j] + delta;
+            double trial_error;
+            if (isfinite(delta) &&
+                evaluate_points(expression, points, count,
+                                workspace->trial_parameters,
+                                workspace->trial_values, &trial_error) &&
+                trial_error < *sum_squared_error)
+            {
+                if (trial_error < best_error)
+                {
+                    best_error = trial_error;
+                    best_parameter = j;
+                    best_value = workspace->trial_parameters[j];
+                }
+                break;
+            }
+            delta /= DAMPING_GROWTH;
+        }
+        workspace->trial_parameters[j] = parameters[j];
+    }
+
+    if (best_parameter == parameter_count ||
+        *sum_squared_error - best_error <=
+            IMPROVEMENT_TOLERANCE * (*sum_squared_error))
+    {
+        return 0;
+    }
+
+    workspace->trial_parameters[best_parameter] = best_value;
+    if (!evaluate_points(expression, points, count, workspace->trial_parameters,
+                         workspace->trial_values, NULL))
+    {
+        return 0;
+    }
+    parameters[best_parameter] = best_value;
+    *sum_squared_error = best_error;
+    memcpy(workspace->values, workspace->trial_values,
+           count * sizeof(*workspace->values));
+    return 1;
+}
+
+/**
+ * @brief Builds the augmented system for one damped Gauss-Newton step.
+ * @param parameter_count Number of fitted parameters.
+ * @param normal Gauss-Newton normal matrix.
+ * @param gradient Gradient for the current estimates.
+ * @param lambda Damping factor.
+ * @param system Receives the augmented system.
+ */
+static void build_damped_system(
+    size_t parameter_count,
+    double normal[MAX_EXPRESSION_PARAMETERS][MAX_EXPRESSION_PARAMETERS],
+    const double gradient[MAX_EXPRESSION_PARAMETERS],
+    double lambda,
+    double system[MAX_EXPRESSION_PARAMETERS][MAX_EXPRESSION_PARAMETERS + 1])
+{
+    for (size_t j = 0; j < parameter_count; ++j)
+    {
+        for (size_t k = 0; k < parameter_count; ++k)
+        {
+            system[j][k] = normal[j][k];
+        }
+        system[j][j] += lambda * (normal[j][j] + MIN_DAMPING);
+        system[j][parameter_count] = gradient[j];
+    }
 }
 
 /**
@@ -1139,8 +1280,7 @@ static double build_normal_equations(
  * @param lambda In/out damping factor.
  * @param sum_squared_error In/out total squared error.
  * @param accepted Receives whether an improving step was accepted.
- * @param converged Receives whether the accepted step meets convergence
- *        criteria.
+ * @param stalled Receives whether progress stopped away from a stationary point.
  */
 static void try_damped_step(
     const FunctionFitExpression* expression,
@@ -1154,43 +1294,43 @@ static void try_damped_step(
     double* lambda,
     double* sum_squared_error,
     int* accepted,
-    int* converged)
+    int* stalled)
 {
     *accepted = 0;
-    *converged = 0;
+    *stalled = 0;
+    int tried_coordinates = 0;
     for (int attempt = 0; attempt < MAX_DAMPING_ATTEMPTS; ++attempt)
     {
+        if (!tried_coordinates && *lambda >= COORDINATE_DAMPING_THRESHOLD)
+        {
+            tried_coordinates = 1;
+            if (try_coordinate_step(expression, points, count, parameter_count,
+                                    parameters, workspace, normal, gradient,
+                                    sum_squared_error))
+            {
+                *lambda = INITIAL_DAMPING;
+                *accepted = 1;
+                return;
+            }
+        }
         double system[MAX_EXPRESSION_PARAMETERS]
                      [MAX_EXPRESSION_PARAMETERS + 1] = {{0}};
         double delta[MAX_EXPRESSION_PARAMETERS] = {0};
-        for (size_t j = 0; j < parameter_count; ++j)
-        {
-            for (size_t k = 0; k < parameter_count; ++k)
-            {
-                system[j][k] = normal[j][k];
-            }
-            system[j][j] += *lambda * (normal[j][j] + MIN_DAMPING);
-            system[j][parameter_count] = gradient[j];
-        }
+        build_damped_system(parameter_count, normal, gradient, *lambda, system);
         if (!solve_system(system, parameter_count, delta))
         {
             *lambda *= DAMPING_GROWTH;
             continue;
         }
 
-        double max_delta = 0.0;
-        double max_parameter = 0.0;
+        double max_relative_delta = 0.0;
         for (size_t j = 0; j < parameter_count; ++j)
         {
+            double step_limit = 1.0 + fabs(parameters[j]);
+            delta[j] = fmax(-step_limit, fmin(step_limit, delta[j]));
             workspace->trial_parameters[j] = parameters[j] + delta[j];
-            if (fabs(delta[j]) > max_delta)
-            {
-                max_delta = fabs(delta[j]);
-            }
-            if (fabs(parameters[j]) > max_parameter)
-            {
-                max_parameter = fabs(parameters[j]);
-            }
+            max_relative_delta =
+                fmax(max_relative_delta, fabs(delta[j]) / step_limit);
         }
 
         double trial_error;
@@ -1200,6 +1340,25 @@ static void try_damped_step(
             trial_error < *sum_squared_error)
         {
             double improvement = *sum_squared_error - trial_error;
+            int small_step =
+                improvement <= IMPROVEMENT_TOLERANCE * (*sum_squared_error) &&
+                max_relative_delta <= PARAMETER_STEP_TOLERANCE;
+            if (small_step)
+            {
+                if (!tried_coordinates &&
+                    try_coordinate_step(expression, points, count,
+                                        parameter_count, parameters, workspace,
+                                        normal, gradient, sum_squared_error))
+                {
+                    *lambda = INITIAL_DAMPING;
+                    *accepted = 1;
+                }
+                else
+                {
+                    *stalled = 1;
+                }
+                return;
+            }
             *sum_squared_error = trial_error;
             memcpy(parameters, workspace->trial_parameters,
                    parameter_count * sizeof(*parameters));
@@ -1207,13 +1366,6 @@ static void try_damped_step(
                    count * sizeof(*workspace->values));
             *lambda = fmax(*lambda / DAMPING_SHRINK, MIN_DAMPING);
             *accepted = 1;
-            if (improvement <= IMPROVEMENT_TOLERANCE *
-                                   (1.0 + *sum_squared_error) ||
-                max_delta <= PARAMETER_STEP_TOLERANCE *
-                                 (1.0 + max_parameter))
-            {
-                *converged = 1;
-            }
             return;
         }
         *lambda *= DAMPING_GROWTH;
@@ -1271,6 +1423,11 @@ int function_fit_run(FunctionFitExpression* expression,
 
     double lambda = INITIAL_DAMPING;
     int converged = 0;
+    double data_scale = 0.0;
+    for (size_t i = 0; i < count; ++i)
+    {
+        data_scale = fmax(data_scale, fabs(points[i].y));
+    }
     *iterations = 0;
     for (size_t iteration = 0; iteration < MAX_FIT_ITERATIONS; ++iteration)
     {
@@ -1284,26 +1441,24 @@ int function_fit_run(FunctionFitExpression* expression,
         {
             goto failure;
         }
-        double max_gradient = build_normal_equations(
-            points, count, parameter_count, &workspace, normal, gradient);
-        if (max_gradient <=
-            GRADIENT_TOLERANCE * (1.0 + sum_squared_error))
+        build_normal_equations(points, count, parameter_count, &workspace,
+                               normal, gradient);
+        if (sqrt(sum_squared_error) / sqrt((double)count) <=
+                (ROUNDING_ERROR_FACTOR * DBL_EPSILON * data_scale) ||
+            normalized_gradient(parameter_count, normal, gradient,
+                                sum_squared_error) <=
+                NORMALIZED_GRADIENT_TOLERANCE)
         {
             converged = 1;
             break;
         }
 
         int accepted;
-        int step_converged;
+        int stalled;
         try_damped_step(expression, points, count, parameter_count, parameters,
                         &workspace, normal, gradient, &lambda,
-                        &sum_squared_error, &accepted, &step_converged);
-        converged = step_converged;
-        if (converged)
-        {
-            break;
-        }
-        if (!accepted && lambda > MAX_DAMPING)
+                        &sum_squared_error, &accepted, &stalled);
+        if (stalled || (!accepted && lambda > MAX_DAMPING))
         {
             set_error(error, error_size,
                       "Fit stalled; try different initial parameter values.");

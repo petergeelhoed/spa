@@ -57,6 +57,9 @@ and the residual (`y` minus the fitted value); fitted parameters and RMSE are
 written to standard error. Supply more pairs than the expression has fitted
 parameters.
 
+The fitter uses a local least-squares search. It may converge to a local
+minimum or fail to converge; try different initial values if necessary.
+
 ## API Documentation
 ### `calculate_solar_position(latitude, longitude, datetime)`
 Calculates the solar position for the given latitude, longitude, and datetime.

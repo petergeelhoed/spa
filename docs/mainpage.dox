@@ -74,6 +74,8 @@
  * number of inferred parameters. Output follows the same convention as
  * `cosine_fit`: standard output contains `x` and observed-minus-fitted
  * residuals; standard error contains the fitted parameters and RMSE.
+ * The least-squares search is local and can converge to a local minimum or
+ * fail to converge; different initial values may be needed.
  *
  * @section dependencies CMake target dependencies
  * The diagram below is generated from the configured CMake target graph each
