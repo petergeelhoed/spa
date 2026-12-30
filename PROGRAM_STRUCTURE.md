@@ -104,7 +104,8 @@ Key functions are:
 
 - `calcazi()`: calculates solar zenith, azimuth, and panel alignment.
 - `normalize_vector()`: normalizes a 3D vector.
-- `epoch_to_iso8601_local()`: formats an epoch as a local ISO 8601 timestamp.
+- `epoch_to_iso8601_local()`: an internal helper declared in
+  `src/libmyazi_internal.h` for formatting local ISO 8601 timestamps.
 
 ### Parsing library: `myparse`
 

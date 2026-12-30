@@ -1,7 +1,4 @@
 #pragma once
-#include <stddef.h>
-#include <time.h>
-
 /** @brief Radians per degree, used to convert between API angle units. */
 extern const double RADPI;
 /** @brief Number of degrees in a half-turn. */
@@ -82,12 +79,3 @@ void normalize_vector(double* vec_x, double* vec_y, double* vec_z);
  */
 void calcazi(struct azizen* ret);
 
-/**
- * @brief Formats an epoch as a local ISO 8601 timestamp.
- * @param epoch Unix timestamp in seconds.
- * @param out Destination character buffer.
- * @param out_size Size of @p out in bytes; must be at least DATE_BUF_SIZE.
- * @return 0 on success, -1 for an invalid or undersized output buffer,
- *         -2 if local time conversion fails, or -3 if formatting fails.
- */
-int epoch_to_iso8601_local(time_t epoch, char* out, size_t out_size);

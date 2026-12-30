@@ -4,6 +4,7 @@
 #include <time.h>
 
 #include "libmyazi.h"
+#include "libmyazi_internal.h"
 
 /** @file
  * @brief Implementation of solar-position and local-time calculations.

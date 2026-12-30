@@ -7,6 +7,7 @@
 #include <unistd.h> // IWYU pragma: keep
 
 #include "libmyazi.h"
+#include "libmyazi_internal.h"
 #include "parseutil.h"
 
 /** @file
