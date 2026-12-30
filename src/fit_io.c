@@ -1,5 +1,5 @@
 #include "cosine_fit.h"
-#include "cosine_fit_io.h"
+#include "fit_io.h"
 #include "parseutil.h"
 
 #include <math.h>
@@ -7,12 +7,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define COSINE_FIT_MIN_POINTS 4
 #define COSINE_FIT_INITIAL_CAPACITY 128
 #define COSINE_FIT_TOKEN_SIZE 256
 
 /** @file
- * @brief Private stdin parsing and dynamic storage for cosine-fit samples.
+ * @brief Private stdin parsing and dynamic storage for fitting samples.
  */
 
 /**
@@ -73,7 +72,9 @@ static int append_point(CosineFitPoint** points,
     return 1;
 }
 
-int cosine_fit_read_points(CosineFitPoint** points, size_t* count)
+int fit_read_points(CosineFitPoint** points,
+                    size_t* count,
+                    size_t minimum_points)
 {
     size_t capacity = 0;
     CosineFitPoint point = {0};
@@ -100,9 +101,10 @@ int cosine_fit_read_points(CosineFitPoint** points, size_t* count)
         (void)fprintf(stderr, "Expected pairs of numbers on stdin.\n");
         return 0;
     }
-    if (*count < COSINE_FIT_MIN_POINTS)
+    if (*count < minimum_points)
     {
-        (void)fprintf(stderr, "At least four points are required.\n");
+        (void)fprintf(stderr, "At least %zu points are required.\n",
+                      minimum_points);
         return 0;
     }
     return 1;

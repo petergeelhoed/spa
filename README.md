@@ -40,6 +40,23 @@ stdout holds `x` and the residual (`y` minus the fit) in input order; the fitted
 parameters and RMSE go to stderr. Without `-p`, periods from twice the median `x`
 spacing up to ten times the `x` range are searched.
 
+## General function fit
+`function_fit` fits parameters inferred from a command-line expression. The
+independent variable is `x`; other identifiers (except `pi` and `e`) are fitted
+parameters initialized to 1. Use `--initial=name=value,...` to override starting
+values. Supported operators are `+`, `-`, `*`, `/`, and `^`; supported
+functions are `sqrt`, `sin`, `cos`, `tan`, `exp`, `log`, and `abs`.
+
+```bash
+./build/function_fit --func='a+b*x-sqrt(cI*x)' < data.txt > residuals.txt
+./build/function_fit --func='a+b*x' --initial=a=2,b=3 < data.txt > residuals.txt
+```
+
+Input uses whitespace-separated `x y` pairs. Standard output contains each `x`
+and the residual (`y` minus the fitted value); fitted parameters and RMSE are
+written to standard error. Supply more pairs than the expression has fitted
+parameters.
+
 ## API Documentation
 ### `calculate_solar_position(latitude, longitude, datetime)`
 Calculates the solar position for the given latitude, longitude, and datetime.

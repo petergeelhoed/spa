@@ -124,8 +124,14 @@ add_executable(noon
 
 add_executable(cosine_fit
     src/cosine_fit.c
-    src/cosine_fit_io.c
+    src/fit_io.c
 )
+add_executable(function_fit
+    src/function_fit.c
+    src/function_fit_expression.c
+    src/fit_io.c
+)
+target_include_directories(function_fit PRIVATE ${CMAKE_SOURCE_DIR}/inc)
 
 # Define GNU extensions for the executable as well
 target_compile_definitions(azi PRIVATE _GNU_SOURCE)
@@ -137,9 +143,10 @@ target_link_libraries(azi PRIVATE myazi myparse)
 target_link_libraries(noon PRIVATE myazi myparse)
 target_link_libraries(sun PRIVATE myazi myparse)
 target_link_libraries(cosine_fit PRIVATE cosinefit myparse m)
+target_link_libraries(function_fit PRIVATE myparse m)
 
 # Libraries and executables
-install(TARGETS myazi cosinefit azi noon cosine_fit
+install(TARGETS myazi cosinefit azi noon cosine_fit function_fit
         RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})

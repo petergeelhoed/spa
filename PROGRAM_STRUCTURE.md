@@ -27,10 +27,13 @@ spa/
 │   ├── solar_cli.c         # Shared solar CLI option handling
 │   ├── solar_cli.h         # Private solar CLI declarations
 │   ├── cosine_fit_math.c   # Least-squares fitting, sorting, and period search
-│   ├── cosine_fit_io.c     # CLI input parsing and point storage
-│   ├── cosine_fit_io.h     # Private cosine-fit input declarations
+│   ├── fit_io.c            # Shared CLI input parsing and point storage
+│   ├── fit_io.h            # Private fitter input declarations
 │   ├── cosine_fit_internal.h # Private sorting and iteration helpers
 │   ├── cosine_fit.c        # cosine_fit CLI orchestration and reporting
+│   ├── function_fit.c      # General expression-fit CLI
+│   ├── function_fit_expression.c # Private expression parser/evaluator and optimizer
+│   ├── function_fit.h      # Private general-fit declarations
 │   ├── azi.c               # azi executable
 │   ├── sun.c               # sun executable
 │   └── noon.c              # noon executable
@@ -61,7 +64,8 @@ myparse (private static library)
         ├── used by azi
         ├── used by sun
         ├── used by noon
-        └── used by cosine_fit
+        ├── used by cosine_fit
+        └── used by function_fit
 
 cosinefit (shared/static library)
 ├── src/cosine_fit_math.c
@@ -73,7 +77,9 @@ executables
 ├── azi         src/azi.c + src/solar_cli.c + libmyazi + myparse + libm
 ├── sun         src/sun.c + src/solar_cli.c + libmyazi + myparse + libm
 ├── noon        src/noon.c        + libmyazi + myparse + libm
-└── cosine_fit  src/cosine_fit.c + src/cosine_fit_io.c + cosinefit + myparse + libm
+├── cosine_fit  src/cosine_fit.c + src/fit_io.c + cosinefit + myparse + libm
+└── function_fit src/function_fit.c + src/function_fit_expression.c
+                  + src/fit_io.c + myparse + libm
 ```
 
 The public include directory is `inc/`. Shared-library behavior is controlled

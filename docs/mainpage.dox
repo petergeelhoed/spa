@@ -3,7 +3,7 @@
  *
  * @section overview Overview
  * This C11 project provides command-line tools for solar-position calculations
- * and a reusable library for fitting cosine models to measured data. CMake
+ * and programs for fitting cosine and general mathematical models to measured data. CMake
  * builds the executables and libraries, runs the CTest suite, and can generate
  * this documentation with the `doxygen` target.
  *
@@ -55,6 +55,25 @@
  * ./build/cosine_fit < samples.txt > residuals.txt
  * ./build/cosine_fit -p 8 < samples.txt > residuals.txt
  * @endcode
+ *
+ * @section function_fitting General function fitting
+ * The `function_fit` program fits named parameters in a mathematical
+ * expression. It supports `+`, `-`, `*`, `/`, `^`, parentheses, the constants
+ * `pi` and `e`, and the functions `sqrt`, `sin`, `cos`, `tan`, `exp`, `log`,
+ * and `abs`. The independent variable is `x`; other identifiers are inferred
+ * as parameters and initialized to 1 unless overridden.
+ *
+ * @subsection function_fit_usage Command-line usage
+ * @code
+ * function_fit --func='a+b*x-sqrt(cI*x)' [--initial=a=2,b=3,cI=4] \
+ *     < data.txt > residuals.txt
+ * @endcode
+ *
+ * `--initial` accepts comma-separated `name=value` entries. Input is
+ * whitespace-separated `x y` pairs, and the number of points must exceed the
+ * number of inferred parameters. Output follows the same convention as
+ * `cosine_fit`: standard output contains `x` and observed-minus-fitted
+ * residuals; standard error contains the fitted parameters and RMSE.
  *
  * @section dependencies CMake target dependencies
  * The diagram below is generated from the configured CMake target graph each

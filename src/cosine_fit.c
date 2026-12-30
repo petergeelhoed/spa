@@ -1,12 +1,14 @@
 #include "cosine_fit.h"
 #include "cosine_fit_internal.h"
-#include "cosine_fit_io.h"
+#include "fit_io.h"
 #include "parseutil.h"
 
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#define COSINE_FIT_MIN_POINTS 4
 
 /** @file
  * @brief Command-line interface for fitting cosine models to sample data.
@@ -158,7 +160,7 @@ int main(int argc, char** argv)
     CosineFitPoint* points = NULL;
     size_t count = 0;
     int succeeded =
-        cosine_fit_read_points(&points, &count) &&
+        fit_read_points(&points, &count, COSINE_FIT_MIN_POINTS) &&
         fit_and_report(points, count, period);
     free(points);
     return succeeded ? EXIT_SUCCESS : EXIT_FAILURE;
