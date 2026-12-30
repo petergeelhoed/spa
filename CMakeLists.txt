@@ -106,13 +106,6 @@ target_link_libraries(cosinefit PUBLIC myparse m)
 # Define GNU extensions for glibc (e.g., tm_gmtoff)
 target_compile_definitions(myazi PRIVATE _GNU_SOURCE)
 
-# Warnings (GNU/Clang)
-if (CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
-    target_compile_options(myazi PRIVATE -Wall -Wextra -pedantic)
-    target_compile_options(myparse PRIVATE -Wall -Wextra -pedantic)
-    target_compile_options(cosinefit PRIVATE -Wall -Wextra -pedantic)
-endif()
-
 # ---------- Executable: azi ----------
 add_executable(azi
     src/azi.c
@@ -133,14 +126,6 @@ add_executable(cosine_fit
 target_compile_definitions(azi PRIVATE _GNU_SOURCE)
 target_compile_definitions(noon PRIVATE _GNU_SOURCE)
 target_compile_definitions(sun PRIVATE _GNU_SOURCE)
-
-# Warnings (GNU/Clang)
-if (CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
-    target_compile_options(azi PRIVATE -Wall -Wextra -pedantic)
-    target_compile_options(noon PRIVATE -Wall -Wextra -pedantic)
-    target_compile_options(sun PRIVATE -Wall -Wextra -pedantic)
-    target_compile_options(cosine_fit PRIVATE -Wall -Wextra -pedantic)
-endif()
 
 # Link against libmyazi and libm (math)
 target_link_libraries(azi PRIVATE myazi myparse m)
